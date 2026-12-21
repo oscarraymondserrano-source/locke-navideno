@@ -477,6 +477,14 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
             <input type="file" id="savFile" accept=".sav,.dsv" class="hidden">
             <div class="msg" id="savMsg" role="status"></div>
           </div>
+          <div class="card" id="exCard">
+            <h3>Exportar a Showdown</h3>
+            <p class="note" style="margin:0 0 10px">Copia tus Pokémon en el formato de Showdown. En <a href="https://play.pokemonshowdown.com/teambuilder" target="_blank" rel="noopener">el Teambuilder</a>: <b>New Team → Import from text</b>, pega y guarda. Para combatir con niveles y movimientos del romhack elige el formato <b>[Gen 9] Custom Game</b>.</p>
+            <div class="row"><select id="exWhat" aria-label="Qué exportar"><option value="team">Mi equipo (🎒 o los 6 primeros)</option><option value="box">Toda mi caja</option></select></div>
+            <textarea id="exText" readonly spellcheck="false" style="min-height:140px;margin-top:8px"></textarea>
+            <div class="row" style="margin-top:8px"><button class="primary" id="exCopy">Copiar</button><button id="exDl">Descargar .txt</button><a class="note" href="https://play.pokemonshowdown.com/teambuilder" target="_blank" rel="noopener">Abrir Showdown ↗</a></div>
+            <div class="msg" id="exMsg" role="status"></div>
+          </div>
           <div class="card" id="sdCard">
             <h3>Pegar desde Showdown</h3>
             <p class="note" style="margin:0 0 8px">Pega uno o varios Pokémon exportados de Showdown o de PKHeX (copiar como texto de Showdown).</p>
@@ -1107,6 +1115,7 @@ function renderBoxes(){
   $('upCard').classList.toggle('hidden',!me||(boxOwner!==me.id&&!me.admin));
   $('sdCard').classList.toggle('hidden',!me||boxOwner!==me.id);
   $('savCard').classList.toggle('hidden',!me||boxOwner!==me.id);
+  $('exCard').classList.toggle('hidden',!me||boxOwner!==me.id);renderExport();
   $('dlBox').classList.toggle('hidden',!me||boxOwner!==me.id);
   renderDetail();
 }
@@ -1159,6 +1168,17 @@ $('detail').addEventListener('click',async e=>{const b=e.target.closest('[data-a
       if(other)other.slot=m.slot;m.slot=n;boxPage=Math.floor((n-1)/PER);renderBoxes();renderTrades()}catch(x){msg.textContent='No se pudo mover.'}}
 });
 const strip=m=>{const o={...m};delete o._id;return o};
+
+/* ---- exportar a Showdown ---- */
+function exportList(){if(!me)return{L:[],skip:0};const all=ownMons(me.id).sort((a,b)=>a.slot-b.slot);let L=all;
+  if($('exWhat').value==='team'){const t=all.filter(m=>m.team);L=(t.length?t:all).slice(0,6)}
+  const ok=L.filter(m=>m.sd?.text);return{L:ok,skip:L.length-ok.length}}
+function renderExport(){if(!me||boxOwner!==me.id)return;const {L,skip}=exportList();
+  $('exText').value=L.map(m=>m.sd.text.trim()).join('\n\n');
+  $('exMsg').textContent=L.length?`${L.length} Pokémon${skip?` · ${skip} sin datos de Showdown (archivos de PKHeX sin texto: pulsa en ellos y «Actualizar datos»)`:''}`:(skip?'Tus Pokémon no tienen datos de Showdown todavía.':'Tu caja está vacía.')}
+$('exWhat').addEventListener('change',renderExport);
+$('exCopy').addEventListener('click',async()=>{const t=$('exText').value;if(!t)return;try{await navigator.clipboard.writeText(t);$('exMsg').textContent='Copiado. Pégalo en Showdown: New Team → Import from text.'}catch(x){$('exText').select();$('exMsg').textContent='Selecciona el texto y cópialo con Ctrl+C.'}});
+$('exDl').addEventListener('click',()=>{const t=$('exText').value;if(!t)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t+'\n'],{type:'text/plain'}));a.download=($('exWhat').value==='team'?'Equipo':'Caja')+' de '+me.name+' (Showdown).txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)});
 
 /* ---- partida (.sav) ---- */
 let savHandle=null,savLast=0,savTimer=null,savBusy=false;
