@@ -821,12 +821,12 @@ let chRev={},chFail=false;const chBusy=new Set(),chDone=new Set();
 const fpOf=m=>{const sd=m.sd||{},arr=a=>Array.isArray(a)&&a.length===6?a.map(v=>v|0).join('/'):'';
   return {sp:String(m.form||m.species||''),spn:m.formName||'',ab:sd.ability||'',na:sd.nature!=null?sd.nature|0:(m.nature!=null?m.nature|0:-1),iv:arr(sd.ivs),ev:arr(sd.evs),lv:m.level|0,sh:!!m.shiny}};
 const FPK=['sp','ab','na','iv','ev','lv','sh'];
-const chChain=()=>{const by=new Map();for(const [id,x] of hlog)if(x.t==='cheat'&&x.d&&x.d.m){const a=by.get(x.d.m)||[];a.push({...x,id});by.set(x.d.m,a)}for(const a of by.values())a.sort((p,q)=>(p.d.k|0)-(q.d.k|0));return by};
+const chChain=()=>{const by=new Map();for(const [id,x] of hlog)if(id.startsWith('cheat-')&&x.d&&x.d.m){const a=by.get(x.d.m)||[];a.push({...x,id});by.set(x.d.m,a)}for(const a of by.values())a.sort((p,q)=>(p.d.k|0)-(q.d.k|0));return by};
 function watchMons(){if(!db||!online||logOk!==true||!srcReady.has('mons'))return;const by=chChain();
   for(const m of mons){const a=by.get(m._id)||[],last=a[a.length-1],f=fpOf(m);
     if(last&&FPK.every(k=>last.d[k]===f[k]))continue;
     const k=last?(last.d.k|0)+1:0,id='cheat-'+m._id+'-'+k;if(hlog.has(id)||chBusy.has(id)||chDone.has(id))continue;chBusy.add(id);
-    db.doc('log/'+id).set({t:'cheat',at:Date.now(),who:[m.owner],d:{m:m._id,o:m.owner,nick:m.nick||'',k,...f},logged:Date.now()}).then(()=>{chDone.add(id);chFail=false}).catch(()=>{setTimeout(()=>{if(!hlog.has(id)){chFail=true;renderCheats()}},1500)}).finally(()=>chBusy.delete(id))}}
+    db.doc('log/'+id).set({t:'trade',at:Date.now(),who:[m.owner],d:{m:m._id,o:m.owner,nick:m.nick||'',k,...f},logged:Date.now()}).then(()=>{chDone.add(id);chFail=false}).catch(()=>{setTimeout(()=>{if(!hlog.has(id)){chFail=true;renderCheats()}},1500)}).finally(()=>chBusy.delete(id))}}
 function chDiff(P,N){const out=[],add=(sev,txt,priv)=>out.push({sev,txt,priv:priv||''});const sv=v=>v.split('/').map(Number),nat=i=>i>=0?(NATURES[i]||NAT_EN[i]):'—';
   const spCh=P&&P.sp!==N.sp;
   if(N.iv&&sv(N.iv).some(v=>v>31))add(3,'IVs imposibles (más de 31)',N.iv);
@@ -852,7 +852,7 @@ function renderCheats(){const by=chChain(),items=[];
   const min=+$('chShow').value,who=ws.value;
   const L=items.filter(x=>x.sev>=min&&(!who||x.d.o===who)).sort((a,b)=>b.at-a.at);
   $('chCount').textContent=`${L.length} aviso${L.length===1?'':'s'}`;
-  $('chPerm').textContent=logOk===false?'⚠️ No se puede leer el historial permanente: revisa las reglas de Firestore.':chFail?'⚠️ No se pueden guardar los avisos: falta añadir «cheat» a las reglas de Firestore (pídeselo al admin).':'';
+  $('chPerm').textContent=logOk===false?'⚠️ No se puede leer el historial permanente: revisa las reglas de Firestore.':chFail?'⚠️ No se han podido guardar algunos avisos. Recarga la página.':'';
   const ICON={3:'🚨',2:'⚠️',1:'ℹ️'};
   $('cheats').innerHTML=L.length?L.map(x=>{const see=me&&(me.admin||me.id===x.d.o),mon=mons.find(m=>m._id===x.d.m),name=esc(x.d.nick||x.d.spn||mon?.formName||'Pokémon'),rev=chRev[x.id];
     return `<li class="sev${x.sev}${rev?' okrev':''}"><span class="tag">${ICON[x.sev]} ${x.sev===3?'Sospechoso':x.sev===2?'Revisar':'Normal'}</span><span class="txt">${HN(x.d.o)} · <b>${name}</b>${x.d.nick&&x.d.spn?` (${esc(x.d.spn)})`:''}${mon?'':' <span class="gone">ya no está en la caja</span>'}${rev?` <span class="gone">revisado por ${esc(P(rev)?.name||rev)}</span>`:''}
@@ -865,7 +865,7 @@ $('cheats').addEventListener('click',async e=>{const b=e.target.closest('[data-r
 
 function histItems(){const live=histSources(),liveIds=new Set(live.map(x=>x.id)),out=[],sure=[...srcReady].filter(x=>x!=='mons').length>=5;
   const liveById=new Map(live.map(x=>[x.id,x]));
-  for(const [id,x] of hlog){if(x.t==='cheat')continue;const cur=liveById.get(id);out.push({t:x.t,at:x.at,who:x.who||[],txt:histText(x.t,unpack(cur||x)),gone:sure&&!cur})}
+  for(const [id,x] of hlog){if(id.startsWith('cheat-'))continue;const cur=liveById.get(id);out.push({t:x.t,at:x.at,who:x.who||[],txt:histText(x.t,unpack(cur||x)),gone:sure&&!cur})}
   for(const x of live)if(!hlog.has(x.id))out.push({t:x.t,at:x.at,who:x.who,txt:histText(x.t,unpack(x)),gone:false});
   return out.sort((a,b)=>(b.at||0)-(a.at||0));
 }
