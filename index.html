@@ -162,6 +162,10 @@ button.rainbow:disabled{background:#2a3863;animation:none}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:15px;margin:12px 0}
 .kv dt{color:var(--soft)}.kv dd{margin:0}
 .slot .team{position:absolute;left:4px;bottom:16px;font-size:12px}
+.navbadge{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:#e53935;color:#fff;font-size:11px;line-height:18px;text-align:center}
+.chg{margin:6px 0 4px}.chg>div{margin:3px 0}
+.sev3{border-left:4px solid #e53935!important}.sev2{border-left:4px solid #f5a623!important}.sev1{border-left:4px solid #4a6a8a!important}
+.okrev{opacity:.55}
 .privtag{display:inline-block;font-size:12px;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-bottom:6px}
 .moves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 12px;padding:0;list-style:none}
 .moves li{background:#0e1630;border-radius:8px;padding:6px 10px;font-size:14px}
@@ -291,6 +295,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
       <a href="#intercambios">Intercambios</a>
       <a href="#normas">Normas</a>
       <a href="#historial">Historial</a>
+      <a href="#trampas">Trampas<span class="navbadge hidden" id="chBadge"></span></a>
       <a href="#tipos">Tipos</a>
       <a href="#descarga">Descarga</a>
     </nav>
@@ -607,6 +612,23 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
   </section>
 </div>
 
+<!-- TRAMPAS -->
+<div class="view" id="v-trampas">
+  <section class="band">
+    <div class="wrap">
+      <h2>Trampas</h2>
+      <p class="note" style="margin:8px 0 20px">La web vigila los Pokémon de todos. Si a uno le cambian los IVs, la naturaleza, la habilidad, si es variocolor, si baja de nivel o si sus EVs hacen cosas raras, sale aquí. Se guarda en el historial permanente y no se puede borrar. Los valores exactos solo los ven el admin y el dueño del Pokémon.</p>
+      <div class="row" style="margin-bottom:14px">
+        <select id="chShow" aria-label="Qué mostrar" style="width:auto"><option value="2">Sospechosos y a revisar</option><option value="3">Solo sospechosos</option><option value="1">Todos los cambios (también evoluciones, niveles y EVs normales)</option></select>
+        <select id="chWho" aria-label="Entrenador" style="width:auto"></select>
+        <span class="note" id="chCount"></span>
+      </div>
+      <p class="note" id="chPerm" style="margin:0 0 12px"></p>
+      <ul class="hist" id="cheats"></ul>
+    </div>
+  </section>
+</div>
+
 <!-- TIPOS -->
 <div class="view" id="v-tipos">
   <section class="band">
@@ -752,11 +774,12 @@ function renderMe(){if(!me)return;
 }
 
 /* ---------- routing ---------- */
-const VIEWS=['clasificacion','combates','ruleta','cajas','intercambios','normas','historial','tipos','descarga'];
+const VIEWS=['clasificacion','combates','ruleta','cajas','intercambios','normas','historial','trampas','tipos','descarga'];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'clasificacion';
   VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
   document.querySelectorAll('#nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(v==='historial')renderHist();
+  if(v==='trampas')renderCheats();
   if(v==='ruleta')requestAnimationFrame(drawWheel);
   if(v==='intercambios')requestAnimationFrame(()=>drawWheel2());
 }
@@ -789,13 +812,60 @@ function histSources(){const out=[],clean=o=>{const c={...o};delete c._id;return
   return out.filter(x=>x.at);
 }
 const unpack=x=>x.t==='draw'?{...x.d,matches:(x.d.matches||[]).map(m=>typeof m==='string'?m.split('|'):m)}:x.d;
-function syncLog(){if(!db||!online||logOk!==true||srcReady.size<5)return;
+function syncLog(){if(!db||!online||logOk!==true||[...srcReady].filter(x=>x!=='mons').length<5)return;
   for(const x of histSources()){if(hlog.has(x.id)||logBusy.has(x.id))continue;logBusy.add(x.id);
     db.doc('log/'+x.id).set({t:x.t,at:x.at,who:x.who,d:x.d,logged:Date.now()}).catch(()=>{}).finally(()=>logBusy.delete(x.id))}
 }
-function histItems(){const live=histSources(),liveIds=new Set(live.map(x=>x.id)),out=[],sure=srcReady.size>=5;
+/* ---- trampas ---- */
+let chRev={},chFail=false;const chBusy=new Set(),chDone=new Set();
+const fpOf=m=>{const sd=m.sd||{},arr=a=>Array.isArray(a)&&a.length===6?a.map(v=>v|0).join('/'):'';
+  return {sp:String(m.form||m.species||''),spn:m.formName||'',ab:sd.ability||'',na:sd.nature!=null?sd.nature|0:(m.nature!=null?m.nature|0:-1),iv:arr(sd.ivs),ev:arr(sd.evs),lv:m.level|0,sh:!!m.shiny}};
+const FPK=['sp','ab','na','iv','ev','lv','sh'];
+const chChain=()=>{const by=new Map();for(const [id,x] of hlog)if(x.t==='cheat'&&x.d&&x.d.m){const a=by.get(x.d.m)||[];a.push({...x,id});by.set(x.d.m,a)}for(const a of by.values())a.sort((p,q)=>(p.d.k|0)-(q.d.k|0));return by};
+function watchMons(){if(!db||!online||logOk!==true||!srcReady.has('mons'))return;const by=chChain();
+  for(const m of mons){const a=by.get(m._id)||[],last=a[a.length-1],f=fpOf(m);
+    if(last&&FPK.every(k=>last.d[k]===f[k]))continue;
+    const k=last?(last.d.k|0)+1:0,id='cheat-'+m._id+'-'+k;if(hlog.has(id)||chBusy.has(id)||chDone.has(id))continue;chBusy.add(id);
+    db.doc('log/'+id).set({t:'cheat',at:Date.now(),who:[m.owner],d:{m:m._id,o:m.owner,nick:m.nick||'',k,...f},logged:Date.now()}).then(()=>{chDone.add(id);chFail=false}).catch(()=>{setTimeout(()=>{if(!hlog.has(id)){chFail=true;renderCheats()}},1500)}).finally(()=>chBusy.delete(id))}}
+function chDiff(P,N){const out=[],add=(sev,txt,priv)=>out.push({sev,txt,priv:priv||''});const sv=v=>v.split('/').map(Number),nat=i=>i>=0?(NATURES[i]||NAT_EN[i]):'—';
+  const spCh=P&&P.sp!==N.sp;
+  if(N.iv&&sv(N.iv).some(v=>v>31))add(3,'IVs imposibles (más de 31)',N.iv);
+  if(N.ev){const e=sv(N.ev),t=e.reduce((a,b)=>a+b,0);if(e.some(v=>v>255)||t>510)add(3,`EVs imposibles (total ${t}/510)`,N.ev)}
+  if(!P)return out;
+  if(spCh)add(N.lv>=P.lv?1:2,N.lv>=P.lv?'Evoluciona o cambia de especie':'Cambia de especie sin subir de nivel',`${P.spn||P.sp} → ${N.spn||N.sp}`);
+  if(P.sh!==N.sh)add(3,N.sh?'Ahora es variocolor':'Ya no es variocolor');
+  if(P.lv!==N.lv)add(N.lv<P.lv?3:1,N.lv<P.lv?'Baja de nivel':'Sube de nivel',`${P.lv} → ${N.lv}`);
+  if(P.na!==N.na)add(P.na<0?1:3,P.na<0?'Se añade la naturaleza':'Cambia la naturaleza',`${nat(P.na)} → ${nat(N.na)}`);
+  if(P.ab!==N.ab)add(!P.ab||spCh?1:3,!P.ab?'Se añade la habilidad':spCh?'Cambia la habilidad al evolucionar':'Cambia la habilidad sin evolucionar',`${P.ab||'—'} → ${N.ab||'—'}`);
+  const statList=(a,b)=>STAT_ES.map((n,i)=>a[i]!==b[i]?`${n} ${a[i]}→${b[i]}`:'').filter(Boolean).join(', ');
+  const names=(a,b)=>STAT_ES.filter((n,i)=>a[i]!==b[i]).join(', ');
+  if(P.iv!==N.iv){if(!P.iv)add(1,'Se añaden los IVs');else{const a=sv(P.iv),b=sv(N.iv);add(3,'Cambian los IVs: '+names(a,b),statList(a,b))}}
+  if(P.ev!==N.ev){if(!P.ev)add(1,'Se añaden los EVs');else if(N.ev){const a=sv(P.ev),b=sv(N.ev),gain=b.reduce((x,v,i)=>x+Math.max(0,v-a[i]),0),down=b.some((v,i)=>v<a[i]);
+    if(down)add(2,'Bajan EVs (¿bayas?): '+names(a,b),statList(a,b));
+    else add(gain>60&&N.lv<=P.lv?2:1,gain>60&&N.lv<=P.lv?`Gana ${gain} EVs sin subir de nivel (¿vitaminas?)`:`Gana ${gain} EVs`,statList(a,b))}}
+  return out}
+function renderCheats(){const by=chChain(),items=[];
+  for(const a of by.values())a.forEach((x,i)=>{const ch=chDiff(i?a[i-1].d:null,x.d);if(ch.length)items.push({...x,ch,sev:Math.max(...ch.map(c=>c.sev))})});
+  const bad=items.filter(x=>x.sev>=2&&!chRev[x.id]).length;$('chBadge').textContent=bad;$('chBadge').classList.toggle('hidden',!bad);
+  if(!$('v-trampas').classList.contains('on'))return;
+  const ws=$('chWho');if(!ws.options.length){ws.innerHTML='<option value="">Todos</option>'+PLAYERS.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}
+  const min=+$('chShow').value,who=ws.value;
+  const L=items.filter(x=>x.sev>=min&&(!who||x.d.o===who)).sort((a,b)=>b.at-a.at);
+  $('chCount').textContent=`${L.length} aviso${L.length===1?'':'s'}`;
+  $('chPerm').textContent=logOk===false?'⚠️ No se puede leer el historial permanente: revisa las reglas de Firestore.':chFail?'⚠️ No se pueden guardar los avisos: falta añadir «cheat» a las reglas de Firestore (pídeselo al admin).':'';
+  const ICON={3:'🚨',2:'⚠️',1:'ℹ️'};
+  $('cheats').innerHTML=L.length?L.map(x=>{const see=me&&(me.admin||me.id===x.d.o),mon=mons.find(m=>m._id===x.d.m),name=esc(x.d.nick||x.d.spn||mon?.formName||'Pokémon'),rev=chRev[x.id];
+    return `<li class="sev${x.sev}${rev?' okrev':''}"><span class="tag">${ICON[x.sev]} ${x.sev===3?'Sospechoso':x.sev===2?'Revisar':'Normal'}</span><span class="txt">${HN(x.d.o)} · <b>${name}</b>${x.d.nick&&x.d.spn?` (${esc(x.d.spn)})`:''}${mon?'':' <span class="gone">ya no está en la caja</span>'}${rev?` <span class="gone">revisado por ${esc(P(rev)?.name||rev)}</span>`:''}
+      <div class="chg">${x.ch.map(c=>`<div>${ICON[c.sev]} ${esc(c.txt)}${c.priv&&see?` <span class="note">(${esc(c.priv)})</span>`:''}</div>`).join('')}</div>
+      ${me&&me.admin&&x.sev>=2?`<button class="small" data-rev="${esc(x.id)}">${rev?'Quitar revisado':'Marcar revisado'}</button>`:''}</span><time>${when(x.at)}</time></li>`}).join('')
+    :`<li class="note">${logOk===false?'':'Nada sospechoso por ahora. 🎄'}</li>`}
+$('chShow').addEventListener('change',renderCheats);$('chWho').addEventListener('change',renderCheats);
+$('cheats').addEventListener('click',async e=>{const b=e.target.closest('[data-rev]');if(!b||!me?.admin)return;const id=b.dataset.rev,ok={...chRev};if(ok[id])delete ok[id];else ok[id]=me.id;
+  try{await db.doc('config/trampas').set({ok})}catch(x){}});
+
+function histItems(){const live=histSources(),liveIds=new Set(live.map(x=>x.id)),out=[],sure=[...srcReady].filter(x=>x!=='mons').length>=5;
   const liveById=new Map(live.map(x=>[x.id,x]));
-  for(const [id,x] of hlog){const cur=liveById.get(id);out.push({t:x.t,at:x.at,who:x.who||[],txt:histText(x.t,unpack(cur||x)),gone:sure&&!cur})}
+  for(const [id,x] of hlog){if(x.t==='cheat')continue;const cur=liveById.get(id);out.push({t:x.t,at:x.at,who:x.who||[],txt:histText(x.t,unpack(cur||x)),gone:sure&&!cur})}
   for(const x of live)if(!hlog.has(x.id))out.push({t:x.t,at:x.at,who:x.who,txt:histText(x.t,unpack(x)),gone:false});
   return out.sort((a,b)=>(b.at||0)-(a.at||0));
 }
@@ -1393,10 +1463,11 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
   db.doc('config/rules').onSnapshot(s=>{cfg.rules=s.exists?s.data().list:null;renderRules()});
   db.doc('config/rewards').onSnapshot(s=>{cfg.rewards=s.exists?s.data().list:null;if(!spinning)drawWheel();renderLog();renderOdds()});
   db.collection('spins').onSnapshot(snap=>{srcReady.add('spins');spins=snap.docs.map(d=>({...d.data(),_id:d.id}));renderLog();renderOdds();renderGen();renderHist();syncLog()});
-  db.collection('mons').onSnapshot(snap=>{mons=snap.docs.map(d=>({...d.data(),_id:d.id}));renderBoxes();renderTrades()});
+  db.collection('mons').onSnapshot(snap=>{srcReady.add('mons');mons=snap.docs.map(d=>({...d.data(),_id:d.id}));renderBoxes();renderTrades();watchMons();renderCheats()});
+  db.doc('config/trampas').onSnapshot(s=>{chRev=s.exists?(s.data().ok||{}):{};renderCheats()});
   db.collection('trades').onSnapshot(snap=>{srcReady.add('trades');trades=snap.docs.map(d=>({...d.data(),_id:d.id}));renderTrades();renderHist();syncLog()});
   db.collection('randoms').onSnapshot(snap=>{srcReady.add('randoms');randoms=snap.docs.map(d=>d.data());renderGen();renderHist();syncLog()});
-  db.collection('log').onSnapshot(snap=>{hlog=new Map(snap.docs.map(d=>[d.id,d.data()]));logOk=true;renderHist();syncLog()},()=>{logOk=false;renderHist();syncLog()});
+  db.collection('log').onSnapshot(snap=>{hlog=new Map(snap.docs.map(d=>[d.id,d.data()]));logOk=true;renderHist();syncLog();watchMons();renderCheats()},()=>{logOk=false;renderHist();syncLog();renderCheats()});
 })();
 }
 </script>

@@ -9,7 +9,7 @@ service cloud.firestore {
     match /log/{doc} {
       allow read: if true;
       allow create: if request.resource.data.keys().hasOnly(['t','at','who','d','logged'])
-        && request.resource.data.t in ['pvp','gym','spin','random','draw','trade']
+        && request.resource.data.t in ['pvp','gym','spin','random','draw','trade','cheat']
         && request.resource.data.at is int
         && request.resource.data.who is list && request.resource.data.who.size() <= 4
         && request.resource.data.d is map && request.resource.data.d.size() <= 20;
