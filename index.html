@@ -193,6 +193,7 @@ textarea{min-height:240px;resize:vertical;line-height:1.5}
 .hist .tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:#0e1630;color:var(--soft);white-space:nowrap}
 .hist time{color:var(--soft);font-size:13px;white-space:nowrap}
 .hist .txt{overflow-wrap:anywhere}
+.gone{font-size:12px;color:#ff8a80;border:1px solid #ff8a8066;border-radius:999px;padding:1px 8px;white-space:nowrap}
 .hist .gone{font-size:12px;color:#ff8a80;border:1px solid #ff8a8066;border-radius:999px;padding:1px 8px;margin-left:6px;white-space:nowrap}
 .h2h{border-collapse:collapse;min-width:360px}
 .h2h th,.h2h td{padding:8px 12px;text-align:center;border-bottom:1px solid var(--line)}
@@ -743,7 +744,7 @@ function histText(t,d){const N=HN;
   if(t==='gym')return `${N(d.player)} · Gimnasio ${d.gym|0} · ${esc(GYM[d.result]?.l||d.result)} (${sgn(GYM[d.result]?.pts||0)})`;
   if(t==='spin'&&d.grant)return `${N(d.who)} recibe del admin un uso: <b>${esc(d.reward)}</b>`;
   if(t==='spin')return `${N(d.who)} gira la ruleta y le toca <b>${esc(d.reward)}</b>${d.reason?` · ${esc(d.reason)}`:''}`;
-  if(t==='random')return `${N(d.who)} genera ${d.kind==='leg'?'un legendario':'un Pokémon'}: <b>#${String(d.num|0).padStart(4,'0')} ${esc(d.name)}</b>`;
+  if(t==='random')return `${N(d.who)} genera ${d.kind==='leg'?'un legendario':'un Pokémon'}: ${d.void?'<s>':''}<b>#${String(d.num|0).padStart(4,'0')} ${esc(d.name)}</b>${d.void?'</s> <span class="gone">anulado</span>':''}`;
   if(t==='draw')return `Sorteo del gimnasio ${d.gym|0}: ${(d.matches||[]).map(m=>`${N(m[0])} vs ${N(m[1])}`).join(' · ')}`;
   if(t==='trade')return d.type==='trade'?`${N(d.from)} cambia ${esc(d.aLabel)} a ${N(d.to)} por ${esc(d.bLabel)}`:d.type==='spin'?`${N(d.from)} entrega ${esc(d.aLabel)} a ${N(d.to)} (ruleta)`:`${N(d.from)} regala ${esc(d.aLabel)} a ${N(d.to)}`;
   return '';
@@ -763,7 +764,8 @@ function syncLog(){if(!db||!online||logOk!==true||srcReady.size<5)return;
     db.doc('log/'+x.id).set({t:x.t,at:x.at,who:x.who,d:x.d,logged:Date.now()}).catch(()=>{}).finally(()=>logBusy.delete(x.id))}
 }
 function histItems(){const live=histSources(),liveIds=new Set(live.map(x=>x.id)),out=[],sure=srcReady.size>=5;
-  for(const [id,x] of hlog)out.push({t:x.t,at:x.at,who:x.who||[],txt:histText(x.t,unpack(x)),gone:sure&&!liveIds.has(id)});
+  const liveById=new Map(live.map(x=>[x.id,x]));
+  for(const [id,x] of hlog){const cur=liveById.get(id);out.push({t:x.t,at:x.at,who:x.who||[],txt:histText(x.t,unpack(cur||x)),gone:sure&&!cur})}
   for(const x of live)if(!hlog.has(x.id))out.push({t:x.t,at:x.at,who:x.who,txt:histText(x.t,unpack(x)),gone:false});
   return out.sort((a,b)=>(b.at||0)-(a.at||0));
 }
@@ -963,7 +965,7 @@ function renderGen(){for(const k in GENS){const g=GENS[k],t=tokens(k);
   if(!busy[k]){$(k+'Btn').disabled=t<=0;$(k+'Btn').textContent=t>0?g.btn+' ('+t+(t>1?' usos':' uso')+')':'🔒 Bloqueado'}
   $(k+'State').textContent=t>0?g.open:g.lock;
   const L=randoms.filter(r=>kindOf(r)===k).sort((a,b)=>b.at-a.at).slice(0,30);
-  $(k+'Log').innerHTML=L.map(r=>{const p=P(r.who)||{name:r.who,color:'#888'};return '<li>'+spr(r.num|0,.5)+'<span class="txt"><span class="dot" style="background:'+p.color+';display:inline-block"></span> <b>'+esc(p.name)+'</b> · #'+String(r.num|0).padStart(4,'0')+' '+esc(r.name)+'</span><time>'+when(r.at)+'</time></li>'}).join('')||'<li class="note">Aún nadie lo ha usado.</li>';
+  $(k+'Log').innerHTML=L.map(r=>{const p=P(r.who)||{name:r.who,color:'#888'};return '<li>'+spr(r.num|0,.5)+'<span class="txt"><span class="dot" style="background:'+p.color+';display:inline-block"></span> <b>'+esc(p.name)+'</b> · '+(r.void?'<s>':'')+'#'+String(r.num|0).padStart(4,'0')+' '+esc(r.name)+(r.void?'</s> <span class="gone">anulado</span>':'')+'</span><time>'+when(r.at)+'</time></li>'}).join('')||'<li class="note">Aún nadie lo ha usado.</li>';
 }}
 async function generate(k){if(!me||tokens(k)<=0||busy[k])return;
   if(!online){$(k+'State').textContent='Sin conexión: no se puede usar.';return}
