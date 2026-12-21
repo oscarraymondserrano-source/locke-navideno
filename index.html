@@ -996,7 +996,7 @@ async function done(prize){spinning=false;$('spin').disabled=false;
   $('result').innerHTML=`<p class="note">${esc(me.name)} ha conseguido</p><div class="prize">${esc(prize)}</div>`;
   const rec={who:me.id,reward:prize,reason:$('reason').value,at:Date.now()};
   if(!online){$('result').insertAdjacentHTML('beforeend','<p class="note">Sin conexión: esta tirada no se ha registrado.</p>');return}
-  try{await db.doc('spins/'+rec.at+'-'+me.id).set(rec);spins.push({...rec,_id:rec.at+'-'+me.id});renderGen();renderOdds()}catch(e){$('result').insertAdjacentHTML('beforeend','<p class="note">No se pudo registrar la tirada.</p>')}
+  try{await db.doc('spins/'+rec.at+'-'+me.id).set(rec);upsert(spins,{...rec,_id:rec.at+'-'+me.id});renderGen();renderOdds()}catch(e){$('result').insertAdjacentHTML('beforeend','<p class="note">No se pudo registrar la tirada.</p>')}
 }
 $('grantWho').innerHTML=PLAYERS.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
 $('grantBtn').addEventListener('click',async()=>{const msg=$('grantMsg');if(!me?.admin)return;if(!online){msg.textContent='Sin conexión.';return}
@@ -1076,7 +1076,7 @@ async function generate(k){if(!me||tokens(k)<=0||busy[k])return;
   ball.classList.remove('shake');void ball.getBoundingClientRect();ball.classList.add('shake');
   await new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion: reduce)').matches?0:1500));
   const rec={who:me.id,num,name:DEX[num-1],kind:k,at:Date.now()};
-  try{await db.doc('randoms/'+rec.at+'-'+me.id).set(rec);randoms.push(rec);
+  try{await db.doc('randoms/'+rec.at+'-'+me.id).set(rec);if(!randoms.some(r=>r.at===rec.at&&r.who===rec.who))randoms.push(rec);
     ball.classList.add('hidden');$(k+'Out').innerHTML=spr(num,1.5)+'<div><div class="num">#'+String(num).padStart(4,'0')+'</div><div class="nm">'+esc(DEX[num-1])+'</div></div>'}
   catch(x){$(k+'State').textContent='No se pudo guardar. Inténtalo otra vez.'}
   busy[k]=false;renderGen()}
@@ -1084,6 +1084,7 @@ $('genBtn').addEventListener('click',()=>generate('gen'));
 $('legBtn').addEventListener('click',()=>generate('leg'));
 
 /* ---------- cajas PC ---------- */
+const upsert=(L,o)=>{const i=L.findIndex(x=>x._id===o._id);if(i>=0)L[i]=o;else L.push(o)};
 let mons=[],trades=[],boxOwner=null,boxPage=0,selMon=null;
 const NATURES=['Fuerte','Huraña','Audaz','Firme','Pícara','Osada','Dócil','Plácida','Agitada','Floja','Miedosa','Activa','Seria','Alegre','Ingenua','Modesta','Afable','Mansa','Tímida','Alocada','Serena','Amable','Grosera','Cauta','Rara'];
 const PER=30;
@@ -1302,7 +1303,7 @@ async function upload(files){const msg=$('upMsg');if(!me)return;
     const slot=firstFree(owner,taken);taken.add(slot);
     const doc={owner,slot,file:f.name.slice(0,80),b64:b64e(bytes),...info,by:me.id,at:Date.now()};
     const id=Date.now()+'-'+Math.random().toString(36).slice(2,8);
-    try{await db.doc('mons/'+id).set(doc);mons.push({...doc,_id:id});ok++}catch(x){bad.push(f.name)}
+    try{await db.doc('mons/'+id).set(doc);upsert(mons,{...doc,_id:id});ok++}catch(x){bad.push(f.name)}
   }
   msg.textContent=(ok?`${ok} Pokémon subido${ok>1?'s':''} a la caja de ${P(owner).name}.`:'')+(bad.length?` No se pudo subir: ${bad.join(', ')} (¿es un archivo de PKHeX?).`:'');
   boxOwner=owner;renderBoxes();renderTrades();
@@ -1319,7 +1320,7 @@ $('sdAdd').addEventListener('click',async()=>{const msg=$('sdMsg');if(!me)return
     const slot=firstFree(owner,taken);taken.add(slot);
     const doc={owner,slot,file:((set.nick||set.species).replace(/[^\w\- ]+/g,'').slice(0,40)||'pokemon')+'.txt',...sdFields(set,f),by:me.id,at:Date.now()};
     const id=Date.now()+'-'+Math.random().toString(36).slice(2,8);
-    try{await db.doc('mons/'+id).set(doc);mons.push({...doc,_id:id});ok++}catch(x){bad.push(set.nick||set.species)}}
+    try{await db.doc('mons/'+id).set(doc);upsert(mons,{...doc,_id:id});ok++}catch(x){bad.push(set.nick||set.species)}}
   msg.textContent=(ok?`${ok} Pokémon añadido${ok>1?'s':''} a tu caja.`:'')+(bad.length?` No reconozco: ${bad.join(', ')}.`:'')+(!ok&&!bad.length?'No he encontrado ningún Pokémon en el texto.':'');
   if(ok)$('sdText').value='';boxOwner=owner;renderBoxes();renderTrades();
 });
@@ -1392,13 +1393,15 @@ $('giftBtn').addEventListener('click',async()=>{const msg=$('giftMsg');if(!me)re
   const m=mons.find(x=>x._id===$('giftMon').value),to=$('giftTo').value;if(!m){msg.textContent='No tienes Pokémon en la caja.';return}
   const b=$('giftBtn');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent=`¿Pasar ${monName(m)} a ${P(to).name}?`;setTimeout(()=>{b.dataset.c='';b.textContent='Pasar'},5000);return}
   b.dataset.c='';b.textContent='Pasar';const label=monLabel(m),from=m.owner;
-  try{await moveMon(m,to);const t={type:'gift',from,to,a:m._id,aLabel:label,status:'done',by:me.id,at:Date.now(),doneAt:Date.now()};const id=logId();await db.doc('trades/'+id).set(t);trades.push({...t,_id:id});msg.textContent=`Hecho: ${monName(m)} está ahora en la caja de ${P(to).name}.`;renderBoxes();renderTrades()}
+  try{await moveMon(m,to);const t={type:'gift',from,to,a:m._id,aLabel:label,status:'done',by:me.id,at:Date.now(),doneAt:Date.now()};const id=logId();await db.doc('trades/'+id).set(t);upsert(trades,{...t,_id:id});msg.textContent=`Hecho: ${monName(m)} está ahora en la caja de ${P(to).name}.`;renderBoxes();renderTrades()}
   catch(x){msg.textContent='No se pudo pasar.'}});
 $('tBtn').addEventListener('click',async()=>{const msg=$('tMsg');if(!me)return;if(!online){msg.textContent='Sin conexión.';return}
   const a=mons.find(x=>x._id===$('tMine').value),bm=mons.find(x=>x._id===$('tTheirs').value);
   if(!a||!bm){msg.textContent='Los dos tenéis que tener algún Pokémon en la caja.';return}
+  if(trades.some(x=>x.status==='pending'&&x.a===a._id&&x.b===bm._id)){msg.textContent='Esa propuesta ya está enviada: mírala en «Propuestas».';return}
   const t={type:'trade',from:me.id,to:bm.owner,a:a._id,b:bm._id,aLabel:monLabel(a),bLabel:monLabel(bm),status:'pending',by:me.id,at:Date.now()};const id=logId();
-  try{await db.doc('trades/'+id).set(t);trades.push({...t,_id:id});msg.textContent=`Propuesta enviada a ${P(bm.owner).name}.`;renderTrades()}catch(x){msg.textContent='No se pudo enviar.'}});
+  const btn=$('tBtn');if(btn.disabled)return;btn.disabled=true;msg.textContent='Enviando…';
+  try{await db.doc('trades/'+id).set(t);upsert(trades,{...t,_id:id});msg.textContent=`Propuesta enviada a ${P(bm.owner).name}.`;renderTrades()}catch(x){msg.textContent='No se pudo enviar.'}finally{btn.disabled=false}});
 $('pending').addEventListener('click',async e=>{const b=e.target.closest('[data-tr]');if(!b||!online)return;const t=trades.find(x=>x._id===b.dataset.id);if(!t)return;
   try{
     if(b.dataset.tr==='acc'){const a=mons.find(x=>x._id===t.a),bm=mons.find(x=>x._id===t.b);
@@ -1434,7 +1437,7 @@ function showSpin(){const s=lastSpin;if(!s)return;const m=ownMons(s.giver).find(
   $('doSpin')?.addEventListener('click',async()=>{const msg=$('spinMsg');if(!online){msg.textContent='Sin conexión.';return}
     const mm=ownMons(s.giver).find(x=>x.slot===s.k);if(!mm){msg.textContent='Ese Pokémon ya no está.';return}
     const label=monLabel(mm);
-    try{await moveMon(mm,s.to);const t={type:'spin',from:s.giver,to:s.to,a:mm._id,aLabel:label,k:s.k,max:s.max,status:'done',by:me.id,at:Date.now(),doneAt:Date.now()};const id=logId();await db.doc('trades/'+id).set(t);trades.push({...t,_id:id});
+    try{await moveMon(mm,s.to);const t={type:'spin',from:s.giver,to:s.to,a:mm._id,aLabel:label,k:s.k,max:s.max,status:'done',by:me.id,at:Date.now(),doneAt:Date.now()};const id=logId();await db.doc('trades/'+id).set(t);upsert(trades,{...t,_id:id});
       lastSpin=null;$('result2').innerHTML=`<p class="note">Hecho: ${esc(monName(mm))} está ahora en la caja de ${esc(P(s.to).name)}.</p>`;renderBoxes();renderTrades();drawWheel2()}
     catch(x){msg.textContent='No se pudo pasar.'}});
 }
@@ -1473,6 +1476,7 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
 </script>
 <script src="sav.js"></script>
 <script src="types.js"></script>
+<script src="ai-config.js"></script>
 <script src="chatbot.js"></script>
 </body>
 </html>

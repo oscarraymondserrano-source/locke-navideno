@@ -1,5 +1,6 @@
 /* Asistente de Boundless 2: responde preguntas con la información de boundlessblack2wiki.com
-   (copiada en wiki-kb.json). Funciona sin servidor ni claves: busca en la base local. */
+   (copiada en wiki-kb.json). Si hay un Worker configurado (ai-config.js), busca las páginas relevantes y
+   se las pasa a Claude para que responda; si no, responde con la búsqueda local. */
 (() => {
   const WIKI = 'https://boundlessblack2wiki.com';
   const TYPES = 'normal fire water grass electric ice fighting poison ground flying psychic bug rock ghost dragon dark steel fairy'.split(' ');
@@ -197,6 +198,76 @@
     return {html: `<b>${esc(d.n || d.t)}</b><br>` + pre(bestPassage(d, qt)), links: r.slice(0, 4).map(x => x[1])};
   }
 
+  /* ---------- Claude ---------- */
+  // páginas de la wiki que se mandan a Claude con cada pregunta (las mismas búsquedas de arriba, juntas)
+  function retrieve(raw, prev) {
+    const out = [], seen = new Set();
+    const add = (d, x) => { const k = d.u + (x ? '#w' : ''); if (seen.has(k)) return; seen.add(k); out.push({t: d.n || d.t, u: d.u, x: x || d.x}); };
+    const gather = (text, deep) => {
+      const q = translate(text), qt = toks(q);
+      const mon = findName(q, KB.mons, true), place = findName(q, KB.places), trainer = findName(q, KB.trainers);
+      if (mon) {
+        const d = mon[1], name = d.n || d.t; add(d);
+        const wild = whereWild(name);
+        if (wild.length) add({n: 'Wild encounters of ' + name, u: d.u}, 'Wild encounters of ' + name + ' (from location pages):\n' + wild.slice(0, 40).map(o => `${o.place} (${o.u}) — ${o.method || 'wild'}: ${o.lv} (${o.rate})`).join('\n'));
+        // evoluciones mencionadas en su ficha
+        if (deep) { let n = 0;
+          for (const l of d.x.split('\n')) { const m = l.match(/^National #\d+ (.+)$/); if (!m || n >= 4) continue;
+            const w = norm(m[1]).trim().split(' ');
+            for (let k = Math.min(3, w.length); k > 0; k--) { const e = KB.mons.get(w.slice(0, k).join(' ')); if (e) { if (e !== d && !seen.has(e.u)) { add(e); n++; } break; } } } }
+      }
+      if (trainer) {
+        const prio = d => /Gym\b/.test(d.n || d.t) ? 0 : /Pokemon League(?! rematch)/.test(d.n || d.t) ? 1 : /World Tournament|Battle Subway|rematch/.test(d.n || d.t) ? 3 : 2;
+        trainer[1].slice().sort((a, b) => prio(a) - prio(b)).slice(0, deep ? 4 : 2).forEach(d => add(d));
+      }
+      if (place) add(place[1]);
+      bm25(qt).slice(0, deep ? 8 : 3).forEach(r => add(r[1]));
+    };
+    gather(raw, true);
+    if (prev) gather(prev, false);
+    // recorta para no pasar de ~38.000 caracteres
+    let left = 38000; const ctx = [];
+    for (const d of out) { if (left < 400) break; let x = d.x; if (x.length > Math.min(12000, left)) x = x.slice(0, Math.min(12000, left)) + '\n[…]'; left -= x.length; ctx.push({...d, x}); }
+    return ctx;
+  }
+
+  // Markdown sencillo y seguro (negrita, cursiva, listas, enlaces http)
+  function md(t) {
+    const inline = s => esc(s)
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, a, u) => `<a href="${u.replace(/"/g, '')}" target="_blank" rel="noopener">${a}</a>`)
+      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,:;!?]|$)/g, '$1<i>$2</i>').replace(/`([^`]+)`/g, '<code>$1</code>');
+    let html = '', list = null;
+    for (const l of t.split('\n')) {
+      const m = l.match(/^\s*(?:[-*•]|(\d+)[.)])\s+(.*)/);
+      if (m) { const k = m[1] ? 'ol' : 'ul'; if (list !== k) { if (list) html += `</${list}>`; html += `<${k}>`; list = k; } html += `<li>${inline(m[2])}</li>`; continue; }
+      if (list) { html += `</${list}>`; list = null; }
+      const h = l.match(/^#{1,6}\s+(.*)/);
+      html += h ? `<b>${inline(h[1])}</b><br>` : l.trim() ? inline(l) + '<br>' : '<br>';
+    }
+    if (list) html += `</${list}>`;
+    return html.replace(/(<br>){3,}/g, '<br><br>').replace(/^(<br>)+|(<br>)+$/g, '');
+  }
+
+  const AI = () => (window.BB2_AI_URL || '').trim();
+  const history = []; let lastQ = '';
+  async function askClaude(text, div) {
+    const ctx = retrieve(text, lastQ);
+    const res = await fetch(AI(), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({q: text, history: history.slice(-8), ctx})});
+    if (!res.ok || !res.body) throw new Error((await res.text().catch(() => '')) || 'HTTP ' + res.status);
+    const reader = res.body.getReader(), dec = new TextDecoder(); let out = '', first = true;
+    for (;;) {
+      const {done, value} = await reader.read(); if (done) break;
+      out += dec.decode(value, {stream: true});
+      if (first && out.trim()) { first = false; div.classList.remove('cb-wait'); }
+      if (!first) { div.innerHTML = md(out); log.scrollTop = Math.max(log.scrollTop, div.offsetTop - log.offsetTop - 8 - (div.offsetHeight > log.clientHeight ? 0 : log.clientHeight - div.offsetHeight)); }
+    }
+    out = out.trim(); if (!out) throw new Error('vacío');
+    div.innerHTML = md(out);
+    const links = ctx.filter(d => !/^Wild encounters/.test(d.t)).slice(0, 4);
+    if (links.length) div.insertAdjacentHTML('beforeend', '<div class="cb-links">' + links.map(d => `<a href="${WIKI + d.u}" target="_blank" rel="noopener">${esc(d.t)} ↗</a>`).join('') + '</div>');
+    history.push({role: 'user', content: text}, {role: 'assistant', content: out.slice(0, 4000)}); lastQ = text;
+  }
+
   function bestPassage(d, qt) {
     const lines = d.x.split('\n'); if (d.x.length < 1200) return d.x;
     let best = 0, bi = 0;
@@ -225,6 +296,10 @@
 .cb-m ul{margin:6px 0;padding-left:18px}
 .cb-pre{white-space:pre-line;font-size:14px;margin-top:6px;color:var(--ink)}
 .cb-tip{color:var(--soft);font-size:13px}
+.cb-m code{background:#0e1630;padding:0 4px;border-radius:4px}
+.cb-m ol{margin:6px 0;padding-left:20px}
+.cb-wait{color:var(--soft);font-style:italic}
+.cb-wait::after{content:'';animation:cbdots 1.2s steps(4) infinite}@keyframes cbdots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 .cb-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .cb-links a{font-size:13px;background:#0e1630;border-radius:999px;padding:4px 10px;text-decoration:none}
 .cb-sug{display:flex;flex-wrap:wrap;gap:6px}
@@ -238,7 +313,7 @@
 <section id="cbPanel" class="hidden" role="dialog" aria-labelledby="cbTitle">
   <header><h2 id="cbTitle">Pokédex Boundless 2</h2><button type="button" id="cbClose" aria-label="Cerrar">✕</button></header>
   <div id="cbLog" aria-live="polite"></div>
-  <form id="cbForm" autocomplete="off"><input id="cbIn" maxlength="200" placeholder="Pregunta sobre Boundless 2…" aria-label="Tu pregunta"><button class="primary" type="submit">Enviar</button></form>
+  <form id="cbForm" autocomplete="off"><input id="cbIn" maxlength="600" placeholder="Pregunta sobre Boundless 2…" aria-label="Tu pregunta"><button class="primary" type="submit">Enviar</button></form>
 </section>`);
   const $ = id => document.getElementById(id);
   const log = $('cbLog');
@@ -254,7 +329,8 @@
     if (!v) return $('cbBtn').focus();
     $('cbIn').focus();
     if (started) return; started = true;
-    say('¡Hola! Soy la Pokédex de <b>Boundless 2</b>. Respondo con la información de <a href="' + WIKI + '" target="_blank" rel="noopener">boundlessblack2wiki.com</a> (los datos están en inglés).', 'bot');
+    say(AI() ? '¡Hola! Soy la Pokédex de <b>Boundless 2</b>, con <b>Claude</b>. Pregúntame lo que quieras del romhack como se lo preguntarías a un amigo: respondo con la información de <a href="' + WIKI + '" target="_blank" rel="noopener">boundlessblack2wiki.com</a> y me acuerdo de lo que hablamos.'
+      : '¡Hola! Soy la Pokédex de <b>Boundless 2</b>. Respondo con la información de <a href="' + WIKI + '" target="_blank" rel="noopener">boundlessblack2wiki.com</a> (los datos están en inglés).', 'bot');
     const s = document.createElement('div'); s.className = 'cb-sug';
     s.innerHTML = SUG.map(t => `<button type="button">${esc(t)}</button>`).join('');
     s.addEventListener('click', e => { const b = e.target.closest('button'); if (b) ask(b.textContent); });
@@ -264,9 +340,14 @@
   async function ask(text) {
     text = text.trim(); if (!text) return;
     say(esc(text), 'me');
-    const wait = say('Buscando…', 'bot');
-    try { await load(); const a = answer(text); wait.remove(); say(a.html, 'bot', a.links); }
-    catch (e) { wait.textContent = 'No he podido cargar los datos de la wiki. Recarga la página.'; }
+    const wait = say(AI() ? 'Pensando' : 'Buscando…', 'bot'); if (AI()) wait.classList.add('cb-wait');
+    try { await load(); } catch (e) { wait.classList.remove('cb-wait'); wait.textContent = 'No he podido cargar los datos de la wiki. Recarga la página.'; return; }
+    if (AI()) {
+      try { await askClaude(text, wait); return; }
+      catch (e) { wait.classList.remove('cb-wait'); wait.innerHTML = '<span class="cb-tip">Claude no responde ahora' + (e && e.message && e.message.length < 120 && !/fetch|HTTP|vacío/i.test(e.message) ? ' (' + esc(e.message.trim()) + ')' : '') + '. Te contesto con la búsqueda básica:</span>'; }
+      const a = answer(text); say(a.html, 'bot', a.links); return;
+    }
+    const a = answer(text); wait.remove(); say(a.html, 'bot', a.links);
   }
   $('cbBtn').addEventListener('click', () => open($('cbPanel').classList.contains('hidden')));
   $('cbClose').addEventListener('click', () => open(false));
@@ -279,5 +360,5 @@
   if (login) new MutationObserver(sync).observe(login, {attributes: true, attributeFilter: ['class']});
   sync();
 
-  window.BB2Bot = {answer: q => load().then(() => answer(q))};
+  window.BB2Bot = {answer: q => load().then(() => answer(q)), retrieve: (q, p) => load().then(() => retrieve(q, p)), md};
 })();

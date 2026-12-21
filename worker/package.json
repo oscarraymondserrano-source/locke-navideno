@@ -1,0 +1,8 @@
+{
+  "name": "locke-pokedex-worker",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "esbuild src/index.js --bundle --format=esm --platform=browser --target=es2022 --minify --outfile=worker.js" },
+  "dependencies": { "@anthropic-ai/sdk": "latest" },
+  "devDependencies": { "esbuild": "^0.24.0" }
+}
