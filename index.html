@@ -161,6 +161,7 @@ button.rainbow:disabled{background:#2a3863;animation:none}
 .drop.over{border-color:var(--gold);background:#22305a}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:15px;margin:12px 0}
 .kv dt{color:var(--soft)}.kv dd{margin:0}
+.slot .team{position:absolute;left:4px;bottom:16px;font-size:12px}
 .privtag{display:inline-block;font-size:12px;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-bottom:6px}
 .moves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 12px;padding:0;list-style:none}
 .moves li{background:#0e1630;border-radius:8px;padding:6px 10px;font-size:14px}
@@ -469,6 +470,13 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
         </div>
         <div class="stack-c">
           <div class="card" id="detail"><p class="note">Toca un Pokémon de la caja para ver sus datos.</p></div>
+          <div class="card" id="savCard">
+            <h3>Conectar partida (.sav)</h3>
+            <p class="note" style="margin:0 0 10px">Elige el <code>.sav</code> de melonDS (está junto al juego). Tu equipo y tus cajas del PC aparecen aquí y, en Chrome o Edge de ordenador, se actualizan solos cada vez que guardas mientras esta pestaña esté abierta.</p>
+            <div class="row"><button class="primary" id="savConnect">Conectar partida</button><label class="note" style="cursor:pointer;text-decoration:underline" for="savFile">o subir el .sav una vez</label></div>
+            <input type="file" id="savFile" accept=".sav,.dsv" class="hidden">
+            <div class="msg" id="savMsg" role="status"></div>
+          </div>
           <div class="card" id="sdCard">
             <h3>Pegar desde Showdown</h3>
             <p class="note" style="margin:0 0 8px">Pega uno o varios Pokémon exportados de Showdown o de PKHeX (copiar como texto de Showdown).</p>
@@ -724,8 +732,8 @@ $('loginForm').addEventListener('submit',async e=>{e.preventDefault();
   }
   $('pw').value=$('pw2').value='';err.textContent='';login(pick);
 });
-function login(id){me=P(id);boxOwner=id;setTimeout(renderGen);store.set('rl-me',id+'|'+stats[id].pw);$('login').classList.add('hidden');renderMe();renderAll();if(me.admin)watchCreds()}
-$('logout').addEventListener('click',()=>{me=null;store.set('rl-me',null);showGames();$('login').classList.remove('hidden');$('pwCard').classList.add('hidden')});
+function login(id){setTimeout(savResume,500);me=P(id);boxOwner=id;setTimeout(renderGen);store.set('rl-me',id+'|'+stats[id].pw);$('login').classList.add('hidden');renderMe();renderAll();if(me.admin)watchCreds()}
+$('logout').addEventListener('click',()=>{clearInterval(savTimer);savTimer=null;savHandle=null;savSay('');me=null;store.set('rl-me',null);showGames();$('login').classList.remove('hidden');$('pwCard').classList.add('hidden')});
 function tryRemember(){if(me)return;const r=store.get('rl-me');if(!r)return;const[id,tag]=r.split('|');if(P(id)&&stats[id]?.pw&&stats[id].pw===tag)login(id);else store.set('rl-me',null)}
 function renderMe(){if(!me)return;
   $('meChip').innerHTML=`<span class="dot" style="background:${me.color}"></span>${esc(me.name)}${me.admin?' · admin':''}`;
@@ -1092,12 +1100,13 @@ function renderBoxes(){
   $('boxTitle').textContent=`Caja ${boxPage+1} de ${esc(P(boxOwner).name)}`;
   $('boxPrev').disabled=boxPage===0;$('boxNext').disabled=boxPage>=pages-1;
   let h='';for(let k=1;k<=PER;k++){const n=boxPage*PER+k,m=bySlot.get(n);
-    h+=m?`<button class="slot full${selMon===m._id?' sel':''}" data-mon="${esc(m._id)}" title="${esc(monLabel(m))}"><span class="no">${n}</span>${m.species?sprPct(m.species):'<svg width="60%" height="60%" style="color:var(--red)"><use href="#pb"/></svg>'}${m.shiny?'<span class="shiny">✨</span>':''}<span class="nk">${esc(monName(m))}</span></button>`
+    h+=m?`<button class="slot full${selMon===m._id?' sel':''}" data-mon="${esc(m._id)}" title="${esc(monLabel(m))}"><span class="no">${n}</span>${m.species?sprPct(m.species):'<svg width="60%" height="60%" style="color:var(--red)"><use href="#pb"/></svg>'}${m.shiny?'<span class="shiny">✨</span>':''}${m.team&&isMine(m)?'<span class="team" title="En tu equipo">🎒</span>':''}<span class="nk">${esc(monName(m))}</span></button>`
          :`<div class="slot"><span class="no">${n}</span></div>`}
   $('slots').innerHTML=h;
   $('boxCount').textContent=`${L.length} Pokémon en total`;
   $('upCard').classList.toggle('hidden',!me||(boxOwner!==me.id&&!me.admin));
   $('sdCard').classList.toggle('hidden',!me||boxOwner!==me.id);
+  $('savCard').classList.toggle('hidden',!me||boxOwner!==me.id);
   $('dlBox').classList.toggle('hidden',!me||boxOwner!==me.id);
   renderDetail();
 }
@@ -1111,6 +1120,7 @@ function renderDetail(){const m=mons.find(x=>x._id===selMon);
     const nat=sd&&sd.nature!=null?sd.nature:m.nature;
     const rows=[['Naturaleza',nat!=null?`${NATURES[nat]} (${NAT_EN[nat]})`:'—']];
     if(sd){rows.push(['Habilidad',sd.ability||'—'],['Objeto',sd.item||'—']);if(sd.tera)rows.push(['Teratipo',sd.tera]);if(sd.gender)rows.push(['Sexo',sd.gender==='M'?'Macho ♂':'Hembra ♀'])}
+    if(m.loc)rows.push(['En la partida',m.loc]);
     if(m.ot)rows.push(['EO',m.ot]);if(m.file&&m.b64)rows.push(['Archivo',m.file]);
     let st='';
     if(sd&&MD&&MD.f[m.form]){const base=MD.f[m.form][1],calc=calcStats(base,sd),up=natUp(sd.nature),dn=natDn(sd.nature);
@@ -1119,7 +1129,8 @@ function renderDetail(){const m=mons.find(x=>x._id===selMon);
     else if(sd&&!MD){loadMD().then(()=>renderDetail()).catch(()=>{})}
     priv=`<div class="privtag">🔒 Solo lo ves tú</div><dl class="kv">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       ${sd&&sd.moves.length?`<h3>Movimientos</h3><ul class="moves">${sd.moves.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${st}
-      ${sd?`<div class="row"><button class="ice" data-act="copy">Copiar para Showdown</button><button data-act="edit">Actualizar datos</button>${m.b64?`<button data-act="dl">${dlLabel()}</button>`:''}</div>`
+      ${m.src==='sav'?'<p class="note">Se actualiza solo desde tu partida.</p>':''}
+      ${sd?`<div class="row"><button class="ice" data-act="copy">Copiar para Showdown</button>${m.src==='sav'?'':'<button data-act="edit">Actualizar datos</button>'}${m.b64?`<button data-act="dl">${dlLabel()}</button>`:''}</div>`
           :`<div class="row">${m.b64?`<button class="ice" data-act="dl">${dlLabel()}</button>`:''}<button data-act="edit">Añadir datos de Showdown</button></div>`}
       <div id="sdEdit" class="hidden" style="margin-top:10px"><textarea id="sdEditTxt" style="min-height:150px" spellcheck="false">${esc(sd?.text||'')}</textarea><button class="small primary" data-act="save" style="margin-top:6px">Guardar</button></div>`;
   }else priv='<p class="note">🔒 Movimientos, estadísticas, naturaleza, habilidad y objeto solo los ve su dueño.</p>';
@@ -1148,6 +1159,48 @@ $('detail').addEventListener('click',async e=>{const b=e.target.closest('[data-a
       if(other)other.slot=m.slot;m.slot=n;boxPage=Math.floor((n-1)/PER);renderBoxes();renderTrades()}catch(x){msg.textContent='No se pudo mover.'}}
 });
 const strip=m=>{const o={...m};delete o._id;return o};
+
+/* ---- partida (.sav) ---- */
+let savHandle=null,savLast=0,savTimer=null,savBusy=false;
+const savDB=()=>new Promise((ok,ko)=>{const r=indexedDB.open('locke-sav',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+const savStore=async(k,v)=>{try{const d=await savDB();await new Promise((ok,ko)=>{const t=d.transaction('h','readwrite');v===undefined?t.objectStore('h').delete(k):t.objectStore('h').put(v,k);t.oncomplete=ok;t.onerror=()=>ko(t.error)})}catch(x){}};
+const savLoad=async k=>{try{const d=await savDB();return await new Promise(ok=>{const r=d.transaction('h').objectStore('h').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)})}catch(x){return null}};
+const savSay=t=>{$('savMsg').textContent=t};
+const stab=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(q=>[q,x[q]])):x);
+async function syncSav(bytes,label){if(!me)return;if(!online){savSay('Sin conexión con la base de datos.');return}
+  await loadMD();let r;try{r=BB2Sav.parse(bytes,MD)}catch(x){savSay(x.message||'No he podido leer la partida.');return}
+  const list=[...r.party,...r.boxes].filter(x=>!x.egg&&x.num),owner=me.id;
+  const old=new Map(mons.filter(m=>m.owner===owner&&m.src==='sav').map(m=>[m._id,m])),taken=new Set(),keep=new Set();let wrote=0,del=0;
+  const now=Date.now();
+  for(const x of list){let id='sav-'+owner+'-'+x.pid.toString(16)+'-'+x.ivs.map(v=>v.toString(32)).join('');while(keep.has(id))id+='x';const prev=old.get(id)||mons.find(m=>m._id===id);
+    if(prev&&prev.owner!==owner)continue; // ya se ha cambiado en la web a otro jugador
+    keep.add(id);
+    const slot=prev?prev.slot:firstFree(owner,taken);taken.add(slot);
+    const doc={owner,slot,src:'sav',species:x.num,form:x.key,formName:x.formName,nick:x.nick,level:x.level,shiny:x.shiny,team:x.where==='party',
+      loc:x.where==='party'?'Equipo · '+x.pos:'Caja '+x.box+' · '+x.pos,file:((x.nick||x.formName).replace(/[^\w\- ]+/g,'').slice(0,40)||'pokemon')+'.txt',
+      sd:{text:x.sdText,item:x.item,ability:x.ability,nature:x.nature,evs:x.evs,ivs:x.ivs,moves:x.moves,tera:'',gender:x.gender,level:x.level},by:owner,at:prev?.at||now};
+    if(prev&&stab(strip({...prev,upd:0}))===stab({...doc,upd:0}))continue;
+    try{await db.doc('mons/'+id).set({...doc,upd:now});const i=mons.findIndex(m=>m._id===id);if(i>=0)mons[i]={...doc,upd:now,_id:id};else mons.push({...doc,upd:now,_id:id});wrote++}catch(e){}
+  }
+  for(const [id] of old)if(!keep.has(id)){try{await db.doc('mons/'+id).delete();mons=mons.filter(m=>m._id!==id);del++}catch(e){}}
+  const t=new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  savSay(`${label} · ${r.party.length} en el equipo y ${r.boxes.length} en el PC · ${wrote||del?[wrote&&`${wrote} actualizado${wrote===1?'':'s'}`,del&&`${del} quitado${del===1?'':'s'}`].filter(Boolean).join(', '):'sin cambios'} · ${t}`);
+  boxOwner=owner;renderBoxes();renderTrades();
+}
+async function savTick(){if(!savHandle||savBusy)return;savBusy=true;
+  try{const f=await savHandle.getFile();if(f.lastModified!==savLast){savLast=f.lastModified;await syncSav(new Uint8Array(await f.arrayBuffer()),'Conectada: '+f.name)}}
+  catch(x){savSay('Se ha perdido el acceso al archivo. Pulsa «Conectar partida» otra vez.');clearInterval(savTimer);savTimer=null;savHandle=null}
+  savBusy=false}
+async function savStart(h){savHandle=h;savLast=0;clearInterval(savTimer);await savTick();if(savHandle)savTimer=setInterval(savTick,4000)}
+$('savConnect').addEventListener('click',async()=>{if(!me)return;
+  if(!window.showOpenFilePicker){savSay('Tu navegador no permite conectar el archivo para que se actualice solo (hace falta Chrome o Edge de ordenador). Usa «subir el .sav una vez».');return}
+  const saved=await savLoad('h-'+me.id);
+  if(saved&&!savHandle){try{if(await saved.requestPermission({mode:'read'})==='granted'){savStart(saved);return}}catch(x){}}
+  try{const [h]=await showOpenFilePicker({types:[{description:'Partida de melonDS',accept:{'application/octet-stream':['.sav','.dsv']}}]});await savStore('h-'+me.id,h);savStart(h)}
+  catch(x){if(x?.name!=='AbortError')savSay('No se ha podido abrir el archivo.')}});
+$('savFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;await syncSav(new Uint8Array(await f.arrayBuffer()),'Subida: '+f.name)});
+async function savResume(){if(!me||savHandle||!window.showOpenFilePicker)return;const h=await savLoad('h-'+me.id);if(!h)return;
+  try{if(await h.queryPermission({mode:'read'})==='granted')savStart(h);else savSay(`Partida guardada: ${h.name}. Pulsa «Conectar partida» para reanudar la actualización automática.`)}catch(x){}}
 
 /* upload */
 async function upload(files){const msg=$('upMsg');if(!me)return;
@@ -1327,6 +1380,7 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
 })();
 }
 </script>
+<script src="sav.js"></script>
 <script src="types.js"></script>
 <script src="chatbot.js"></script>
 </body>
