@@ -161,6 +161,13 @@ button.rainbow:disabled{background:#2a3863;animation:none}
 .drop.over{border-color:var(--gold);background:#22305a}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:15px;margin:12px 0}
 .kv dt{color:var(--soft)}.kv dd{margin:0}
+.privtag{display:inline-block;font-size:12px;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-bottom:6px}
+.moves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 12px;padding:0;list-style:none}
+.moves li{background:#0e1630;border-radius:8px;padding:6px 10px;font-size:14px}
+.stats{display:grid;grid-template-columns:auto auto 1fr auto;gap:4px 10px;align-items:center;font-size:14px;margin:6px 0 12px}
+.stats .bar{height:8px;border-radius:4px;background:#0e1630;overflow:hidden}.stats .bar i{display:block;height:100%;border-radius:4px}
+.stats .up{color:#7ee787}.stats .dn{color:#ff8a80}
+.stats small{color:var(--soft)}
 @media(max-width:820px){.boxgrid{grid-template-columns:minmax(0,1fr)}}
 /* rules */
 ol.rules{counter-reset:r;list-style:none;padding:0;margin:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
@@ -446,7 +453,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
   <section class="band">
     <div class="wrap">
       <h2>Cajas PC</h2>
-      <p class="note" style="margin:8px 0 16px;max-width:70ch">Sube tus Pokémon exportados con PKHeX (.pk5, .pk4…). Cada uno ocupa un hueco numerado de tu caja: ese número es el que cuenta en la ruleta de cambio.</p>
+      <p class="note" style="margin:8px 0 16px;max-width:70ch">Pega tus Pokémon en formato Showdown o sube archivos de PKHeX. Cada uno ocupa un hueco numerado de tu caja: ese número es el que cuenta en la ruleta de cambio. Los demás ven la especie, el mote y el nivel; movimientos, estadísticas, naturaleza, habilidad y objeto solo los ves tú.</p>
       <div class="row" id="boxOwners" role="group" aria-label="Caja de"></div>
       <div class="boxgrid">
         <div>
@@ -458,11 +465,19 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
             </div>
             <div class="slots" id="slots"></div>
           </div>
-          <div class="row" style="margin-top:10px"><span class="note" id="boxCount"></span><button class="small" id="dlBox">Descargar caja entera (.zip)</button></div>
+          <div class="row" style="margin-top:10px"><span class="note" id="boxCount"></span><button class="small" id="dlBox">Descargar mi caja (.zip)</button></div>
         </div>
         <div class="stack-c">
+          <div class="card" id="detail"><p class="note">Toca un Pokémon de la caja para ver sus datos.</p></div>
+          <div class="card" id="sdCard">
+            <h3>Pegar desde Showdown</h3>
+            <p class="note" style="margin:0 0 8px">Pega uno o varios Pokémon exportados de Showdown o de PKHeX (copiar como texto de Showdown).</p>
+            <textarea id="sdText" style="min-height:150px" spellcheck="false" placeholder="Garchomp @ Choice Scarf&#10;Ability: Rough Skin&#10;Level: 50&#10;EVs: 252 Atk / 4 SpD / 252 Spe&#10;Jolly Nature&#10;- Earthquake&#10;- Outrage&#10;- Stone Edge&#10;- Fire Fang"></textarea>
+            <button class="primary" id="sdAdd" style="width:100%;margin-top:10px">Añadir a la caja</button>
+            <div class="msg" id="sdMsg"></div>
+          </div>
           <div class="card" id="upCard">
-            <h3>Subir Pokémon</h3>
+            <h3>Subir archivos de PKHeX</h3>
             <label class="drop" id="drop" for="upFile">
               <svg width="44" height="44" style="color:var(--red)"><use href="#pb"/></svg>
               <span><b>Elige o arrastra archivos</b><br><span class="note">.pk5 de PKHeX (también .pk4, .pk3, .pk6–.pk9). Puedes subir varios a la vez.</span></span>
@@ -470,7 +485,6 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
             <input type="file" id="upFile" multiple accept=".pk3,.pk4,.pk5,.pk6,.pk7,.pk8,.pb7,.pb8,.pa8,.pk9,.pkm,.ck3,.xk3,.bk4,.rk4" class="hidden">
             <div class="msg" id="upMsg"></div>
           </div>
-          <div class="card" id="detail"><p class="note">Toca un Pokémon de la caja para ver sus datos.</p></div>
         </div>
       </div>
     </div>
@@ -1012,6 +1026,53 @@ function parsePK(b,file){
   if(!(r.species>=1&&r.species<=DEX.length)){r.species=0;r.valid=false}
   return r;
 }
+/* ---- Showdown ---- */
+const NAT_EN=['Hardy','Lonely','Brave','Adamant','Naughty','Bold','Docile','Relaxed','Impish','Lax','Timid','Hasty','Serious','Jolly','Naive','Modest','Mild','Quiet','Bashful','Rash','Calm','Gentle','Sassy','Careful','Quirky'];
+// orden de las naturalezas: Ataque, Defensa, Velocidad, At. Esp., Def. Esp. (índices en PS/Atk/Def/SpA/SpD/Spe)
+const NORD=[1,2,5,3,4];
+const natUp=n=>n==null?-1:NORD[Math.floor(n/5)],natDn=n=>n==null?-1:NORD[n%5];
+const STAT_KEYS=['HP','Atk','Def','SpA','SpD','Spe'],STAT_ES=['PS','Ataque','Defensa','At. Esp.','Def. Esp.','Velocidad'];
+let MD=null;const loadMD=()=>MD?Promise.resolve(MD):fetch('mondata.json').then(r=>r.json()).then(j=>MD=j);
+const slug=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’'.:%]/g,'').replace(/♀/g,'-f').replace(/♂/g,'-m').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const FORM_ALIAS={alola:'alolan',galar:'galarian',hisui:'hisuian',paldea:'paldean',gmax:'gigantamax',f:'female'};
+function findSpecies(name){if(!MD||!name)return null;const s0=slug(name);
+  const tries=[s0,s0.split('-').map(w=>FORM_ALIAS[w]||w).join('-')];
+  for(const t of tries)if(MD.f[t])return {key:t,num:MD.f[t][0]};
+  // nombre en inglés o en español sin forma
+  const i=MD.en.findIndex(n=>slug(n)===s0),j=DEX.findIndex(n=>slug(n)===s0);
+  if(i>=0)return {key:slug(MD.en[i]),num:i+1};if(j>=0)return {key:slug(MD.en[j]||DEX[j]),num:j+1};
+  // quitar partes del final (formas que la wiki no tiene)
+  const parts=tries[1].split('-');for(let k=parts.length-1;k>0;k--){const t=parts.slice(0,k).join('-');if(MD.f[t])return {key:t,num:MD.f[t][0]}}
+  return null;
+}
+function parseStats(str,def){const o=Array(6).fill(def);for(const part of (str||'').split('/')){const m=part.trim().match(/^(\d+)\s+(HP|Atk|Def|SpA|SpD|Spe)$/i);if(m)o[STAT_KEYS.findIndex(k=>k.toLowerCase()===m[2].toLowerCase())]=+m[1]}return o}
+function parseShowdown(text){
+  const blocks=text.replace(/\r/g,'').split(/\n\s*\n/).map(b=>b.trim()).filter(Boolean),out=[];
+  for(const b of blocks){const lines=b.split('\n').map(l=>l.trim()).filter(Boolean);if(!lines.length)continue;
+    let [head,item]=lines[0].split(/\s+@\s+/);head=head.trim();let gender='';
+    const g=head.match(/\s\((M|F)\)$/);if(g){gender=g[1];head=head.slice(0,g.index).trim()}
+    let nick='',species=head;const sp=head.match(/^(.*)\s\(([^()]+)\)$/);if(sp){nick=sp[1].trim();species=sp[2].trim()}
+    const set={nick,species,item:(item||'').trim(),gender,ability:'',level:100,shiny:false,tera:'',nature:null,evs:Array(6).fill(0),ivs:Array(6).fill(31),moves:[],text:b};
+    for(const l of lines.slice(1)){let m;
+      if(m=l.match(/^Ability:\s*(.+)$/i))set.ability=m[1].trim();
+      else if(m=l.match(/^Level:\s*(\d+)/i))set.level=Math.min(100,Math.max(1,+m[1]));
+      else if(/^Shiny:\s*Yes/i.test(l))set.shiny=true;
+      else if(m=l.match(/^Tera Type:\s*(.+)$/i))set.tera=m[1].trim();
+      else if(m=l.match(/^EVs:\s*(.+)$/i))set.evs=parseStats(m[1],0);
+      else if(m=l.match(/^IVs:\s*(.+)$/i))set.ivs=parseStats(m[1],31);
+      else if(m=l.match(/^(\w+)\s+Nature$/i)){const k=NAT_EN.findIndex(n=>n.toLowerCase()===m[1].toLowerCase());if(k>=0)set.nature=k}
+      else if(m=l.match(/^[-~]\s*(.+)$/))set.moves.push(m[1].trim());
+    }
+    set.moves=set.moves.slice(0,4);out.push(set);
+  }
+  return out;
+}
+function calcStats(base,set){const L=set.level||100,up=natUp(set.nature),dn=natDn(set.nature);
+  return base.map((B,k)=>{const core=Math.floor((2*B+set.ivs[k]+Math.floor(set.evs[k]/4))*L/100);
+    if(k===0)return B===1?1:core+L+10;
+    const n=up===dn?1:k===up?1.1:k===dn?0.9:1;return Math.floor((core+5)*n)});
+}
+const isMine=m=>me&&m.owner===me.id;
 const monName=m=>m.nick||(m.species?DEX[m.species-1]:'')||m.file;
 const monLabel=m=>`#${m.slot} ${monName(m)}${m.species&&m.nick&&m.nick!==DEX[m.species-1]?' ('+DEX[m.species-1]+')':''}`;
 const ownMons=id=>mons.filter(m=>m.owner===id).sort((a,b)=>a.slot-b.slot);
@@ -1036,22 +1097,48 @@ function renderBoxes(){
   $('slots').innerHTML=h;
   $('boxCount').textContent=`${L.length} Pokémon en total`;
   $('upCard').classList.toggle('hidden',!me||(boxOwner!==me.id&&!me.admin));
+  $('sdCard').classList.toggle('hidden',!me||boxOwner!==me.id);
+  $('dlBox').classList.toggle('hidden',!me||boxOwner!==me.id);
   renderDetail();
 }
 $('slots').addEventListener('click',e=>{const b=e.target.closest('[data-mon]');if(!b)return;selMon=b.dataset.mon;renderBoxes()});
 function renderDetail(){const m=mons.find(x=>x._id===selMon);
   if(!m){$('detail').innerHTML='<p class="note">Toca un Pokémon de la caja para ver sus datos.</p>';return}
-  const rows=[['Especie',m.species?`#${String(m.species).padStart(4,'0')} ${DEX[m.species-1]}`:'No reconocida'],['Hueco',m.slot],['Dueño',P(m.owner)?.name],['Naturaleza',m.nature!=null?NATURES[m.nature]:'—'],['Nivel',m.level||'—'],['EO',m.ot||'—'],['Variocolor',m.shiny?'Sí ✨':'No'],['Archivo',m.file],['Subido',when(m.at)]];
+  const mine=isMine(m),sd=m.sd,sp=m.species?`#${String(m.species).padStart(4,'0')} ${DEX[m.species-1]}`:'No reconocida';
+  const pub=[['Especie',(m.formName&&m.formName!==DEX[m.species-1]?m.formName+' · ':'')+sp],['Hueco',m.slot],['Dueño',P(m.owner)?.name],['Nivel',m.level||'—'],['Variocolor',m.shiny?'Sí ✨':'No']];
+  let priv='';
+  if(mine){
+    const nat=sd&&sd.nature!=null?sd.nature:m.nature;
+    const rows=[['Naturaleza',nat!=null?`${NATURES[nat]} (${NAT_EN[nat]})`:'—']];
+    if(sd){rows.push(['Habilidad',sd.ability||'—'],['Objeto',sd.item||'—']);if(sd.tera)rows.push(['Teratipo',sd.tera]);if(sd.gender)rows.push(['Sexo',sd.gender==='M'?'Macho ♂':'Hembra ♀'])}
+    if(m.ot)rows.push(['EO',m.ot]);if(m.file&&m.b64)rows.push(['Archivo',m.file]);
+    let st='';
+    if(sd&&MD&&MD.f[m.form]){const base=MD.f[m.form][1],calc=calcStats(base,sd),up=natUp(sd.nature),dn=natDn(sd.nature);
+      st=`<h3 style="margin-top:6px">Estadísticas <small class="note">(nivel ${sd.level})</small></h3><div class="stats">`+calc.map((v,k)=>{const cls=up===dn?'':k===up?'up':k===dn?'dn':'';
+        return `<span class="${cls}">${STAT_ES[k]}${cls==='up'?' ▲':cls==='dn'?' ▼':''}</span><b>${v}</b><span class="bar"><i style="width:${Math.min(100,base[k]/255*100)}%;background:${base[k]>=100?'#7ee787':base[k]>=70?'#ffcb05':'#ff8a80'}"></i></span><small>base ${base[k]} · EV ${sd.evs[k]} · IV ${sd.ivs[k]}</small>`}).join('')+'</div>'}
+    else if(sd&&!MD){loadMD().then(()=>renderDetail()).catch(()=>{})}
+    priv=`<div class="privtag">🔒 Solo lo ves tú</div><dl class="kv">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      ${sd&&sd.moves.length?`<h3>Movimientos</h3><ul class="moves">${sd.moves.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${st}
+      ${sd?`<div class="row"><button class="ice" data-act="copy">Copiar para Showdown</button><button data-act="edit">Actualizar datos</button>${m.b64?`<button data-act="dl">${dlLabel()}</button>`:''}</div>`
+          :`<div class="row">${m.b64?`<button class="ice" data-act="dl">${dlLabel()}</button>`:''}<button data-act="edit">Añadir datos de Showdown</button></div>`}
+      <div id="sdEdit" class="hidden" style="margin-top:10px"><textarea id="sdEditTxt" style="min-height:150px" spellcheck="false">${esc(sd?.text||'')}</textarea><button class="small primary" data-act="save" style="margin-top:6px">Guardar</button></div>`;
+  }else priv='<p class="note">🔒 Movimientos, estadísticas, naturaleza, habilidad y objeto solo los ve su dueño.</p>';
   $('detail').innerHTML=`<div class="genout">${m.species?spr(m.species,1.2):''}<div><div class="nm" style="font-size:28px">${esc(monName(m))}</div></div></div>
-   <dl class="kv">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-   ${m.valid===false?'<p class="note">No se ha podido leer el archivo entero (formato o hack distinto), pero se guarda y se descarga igual.</p>':''}
-   <div class="row"><button class="ice" data-act="dl">${dlLabel()}</button>${canEdit(m)?`<button data-act="del">Borrar</button>`:''}</div>
-   ${canEdit(m)?`<div class="row" style="margin-top:10px"><label class="note" for="mvTo">Mover al hueco</label><input id="mvTo" type="number" min="1" max="999" inputmode="numeric" style="width:90px"><button class="small" data-act="mv">Mover</button></div>`:''}
+   <dl class="kv">${pub.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${priv}
+   ${mine&&m.valid===false&&m.b64?'<p class="note">No se ha podido leer el archivo entero (formato o hack distinto), pero se guarda y se descarga igual.</p>':''}
+   ${canEdit(m)?`<div class="row" style="margin-top:10px"><button data-act="del">Borrar</button><label class="note" for="mvTo">Mover al hueco</label><input id="mvTo" type="number" min="1" max="999" inputmode="numeric" style="width:90px"><button class="small" data-act="mv">Mover</button></div>`:''}
    <div class="msg" id="detMsg"></div>`;
 }
 const dlLabel=()=>window.claude?'Descargar (.zip)':'Descargar .pk';
 $('detail').addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const m=mons.find(x=>x._id===selMon);if(!m)return;const msg=$('detMsg');
-  if(b.dataset.act==='dl')return downloadZip([[m.file,b64d(m.b64)]],m.file.replace(/\.[^.]+$/,'')+'.zip',msg);
+  if(b.dataset.act==='dl'){if(!isMine(m)||!m.b64)return;return downloadZip([[m.file,b64d(m.b64)]],m.file.replace(/\.[^.]+$/,'')+'.zip',msg)}
+  if(b.dataset.act==='copy'){if(!isMine(m)||!m.sd)return;try{await navigator.clipboard.writeText(m.sd.text);msg.textContent='Copiado: pégalo en el Teambuilder de Showdown.'}catch(x){msg.textContent='No se pudo copiar; selecciona el texto en «Actualizar datos».'}return}
+  if(b.dataset.act==='edit'){$('sdEdit').classList.toggle('hidden');$('sdEditTxt').focus();return}
+  if(b.dataset.act==='save'){if(!isMine(m))return;if(!online){msg.textContent='Sin conexión.';return}
+    try{await loadMD()}catch(x){msg.textContent='No se pudieron cargar los datos de Pokémon.';return}
+    const [set]=parseShowdown($('sdEditTxt').value);if(!set){msg.textContent='Pega el texto de Showdown de este Pokémon.';return}
+    const f=findSpecies(set.species);if(!f){msg.textContent=`No reconozco la especie «${set.species}».`;return}
+    const n={...m,...sdFields(set,f)};try{await db.doc('mons/'+m._id).set(strip(n));Object.assign(m,n);renderBoxes();renderTrades();$('detMsg').textContent='Guardado ✓'}catch(x){msg.textContent='No se pudo guardar.'}return}
   if(!online){msg.textContent='Sin conexión.';return}
   if(b.dataset.act==='del'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='¿Seguro? Pulsa otra vez';return}
     try{await db.doc('mons/'+m._id).delete();mons=mons.filter(x=>x._id!==m._id);selMon=null;renderBoxes();renderTrades()}catch(x){msg.textContent='No se pudo borrar.'}}
@@ -1077,6 +1164,22 @@ async function upload(files){const msg=$('upMsg');if(!me)return;
   msg.textContent=(ok?`${ok} Pokémon subido${ok>1?'s':''} a la caja de ${P(owner).name}.`:'')+(bad.length?` No se pudo subir: ${bad.join(', ')} (¿es un archivo de PKHeX?).`:'');
   boxOwner=owner;renderBoxes();renderTrades();
 }
+function sdFields(set,f){const row=MD.f[f.key];
+  return {species:f.num,form:f.key,formName:row?row[4]:'',nick:set.nick||'',level:set.level,shiny:set.shiny,
+    sd:{text:set.text,item:set.item,ability:set.ability,nature:set.nature,evs:set.evs,ivs:set.ivs,moves:set.moves,tera:set.tera,gender:set.gender,level:set.level}}}
+$('sdAdd').addEventListener('click',async()=>{const msg=$('sdMsg');if(!me)return;if(!online){msg.textContent='Sin conexión: no se puede guardar.';return}
+  const txt=$('sdText').value.trim();if(!txt){msg.textContent='Pega primero el texto de Showdown.';return}
+  try{await loadMD()}catch(x){msg.textContent='No se pudieron cargar los datos de Pokémon. Recarga la página.';return}
+  const sets=parseShowdown(txt),owner=me.admin&&boxOwner?boxOwner:me.id,taken=new Set();let ok=0;const bad=[];
+  if(owner!==me.id){msg.textContent='Solo puedes pegar Pokémon en tu propia caja.';return}
+  for(const set of sets.slice(0,60)){const f=findSpecies(set.species);if(!f){bad.push(set.species||'?');continue}
+    const slot=firstFree(owner,taken);taken.add(slot);
+    const doc={owner,slot,file:((set.nick||set.species).replace(/[^\w\- ]+/g,'').slice(0,40)||'pokemon')+'.txt',...sdFields(set,f),by:me.id,at:Date.now()};
+    const id=Date.now()+'-'+Math.random().toString(36).slice(2,8);
+    try{await db.doc('mons/'+id).set(doc);mons.push({...doc,_id:id});ok++}catch(x){bad.push(set.nick||set.species)}}
+  msg.textContent=(ok?`${ok} Pokémon añadido${ok>1?'s':''} a tu caja.`:'')+(bad.length?` No reconozco: ${bad.join(', ')}.`:'')+(!ok&&!bad.length?'No he encontrado ningún Pokémon en el texto.':'');
+  if(ok)$('sdText').value='';boxOwner=owner;renderBoxes();renderTrades();
+});
 $('upFile').addEventListener('change',e=>{upload([...e.target.files]);e.target.value=''});
 const drop=$('drop');
 ['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
@@ -1105,8 +1208,9 @@ async function downloadZip(entries,zipName,msg){
   try{await dl.save({filename:safeName(zipName),data:makeZip(list)});msg.textContent='Descargado: descomprime el .zip y abre el archivo con PKHeX.'}
   catch(x){msg.textContent=x?.code==='declined'?'Descarga cancelada.':'No se pudo descargar ('+(x?.code||'error')+').'}
 }
-$('dlBox').addEventListener('click',()=>{const L=ownMons(boxOwner);if(!L.length){$('boxCount').textContent='La caja está vacía.';return}
-  downloadZip(L.map(m=>[`${String(m.slot).padStart(3,'0')} - ${m.file}`,b64d(m.b64)]),`Caja de ${P(boxOwner).name}.zip`,$('boxCount'))});
+$('dlBox').addEventListener('click',()=>{if(!me||boxOwner!==me.id)return;const L=ownMons(boxOwner);if(!L.length){$('boxCount').textContent='La caja está vacía.';return}
+  const enc=new TextEncoder();
+  downloadZip(L.map(m=>[`${String(m.slot).padStart(3,'0')} - ${m.file}`,m.b64?b64d(m.b64):enc.encode(m.sd?.text||'')]),`Caja de ${P(boxOwner).name}.zip`,$('boxCount'))});
 
 /* ---------- intercambios ---------- */
 const monOpts=(id,sel)=>{const L=ownMons(id);sel.innerHTML=L.length?L.map(m=>`<option value="${esc(m._id)}">${esc(monLabel(m))}</option>`).join(''):'<option value="">(caja vacía)</option>'};
