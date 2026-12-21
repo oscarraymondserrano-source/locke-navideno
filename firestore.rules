@@ -4,5 +4,9 @@ service cloud.firestore {
     match /{col}/{doc} {
       allow read, write: if col in ['players','events','draws','config','spins','randoms','creds','mons','trades'];
     }
+    // Historial permanente: se puede leer y añadir, pero no modificar ni borrar.
+    match /log/{doc} {
+      allow read, create: if true;
+    }
   }
 }

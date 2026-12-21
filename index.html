@@ -193,6 +193,7 @@ textarea{min-height:240px;resize:vertical;line-height:1.5}
 .hist .tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:#0e1630;color:var(--soft);white-space:nowrap}
 .hist time{color:var(--soft);font-size:13px;white-space:nowrap}
 .hist .txt{overflow-wrap:anywhere}
+.hist .gone{font-size:12px;color:#ff8a80;border:1px solid #ff8a8066;border-radius:999px;padding:1px 8px;margin-left:6px;white-space:nowrap}
 .h2h{border-collapse:collapse;min-width:360px}
 .h2h th,.h2h td{padding:8px 12px;text-align:center;border-bottom:1px solid var(--line)}
 .h2h th:first-child{text-align:left}
@@ -548,7 +549,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
       <p class="note" style="margin:8px 0 20px">Todo lo que ha pasado en el Locke: combates, gimnasios, ruletas, Pokémon aleatorios, sorteos e intercambios, con fecha y entrenador.</p>
       <div class="card" style="margin-bottom:20px">
         <h3>Quién gana a quién</h3>
-        <p class="note" style="margin:0 0 10px">Victorias de la fila contra la columna.</p>
+        <p class="note" style="margin:0 0 10px">Victorias de la fila contra la columna (sin contar los combates borrados).</p>
         <div class="scroll"><table class="h2h" id="h2h"></table></div>
       </div>
       <div class="row" style="margin-bottom:14px">
@@ -559,6 +560,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
         <select id="hWho" aria-label="Entrenador" style="width:auto"></select>
         <span class="note" id="hCount"></span>
       </div>
+      <p class="note" id="hPerm" style="margin:0 0 12px"></p>
       <ul class="hist" id="hist"></ul>
     </div>
   </section>
@@ -688,17 +690,35 @@ addEventListener('hashchange',route);
 const HTAG={pvp:['Combate','#e8392b'],gym:['Gimnasio','#1f8a55'],spin:['Ruleta','#ffcb05'],random:['Aleatorio','#5fd0ff'],draw:['Sorteo','#a78bfa'],trade:['Intercambio','#ef70ef']};
 $('hWho').innerHTML='<option value="">Todos los entrenadores</option>'+PLAYERS.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
 ['hType','hWho'].forEach(id=>$(id).addEventListener('change',renderHist));
-function histItems(){const N=id=>`<b>${esc(P(id)?.name||id)}</b>`,out=[];
-  for(const e of events){
-    if(e.type==='pvp')out.push({t:'pvp',at:e.at,who:[e.winner,e.loser],txt:`${N(e.winner)} gana a ${N(e.loser)}${e.gymDraw?` · sorteo del gimnasio ${e.gymDraw|0}`:''}`});
-    else if(e.type==='gym')out.push({t:'gym',at:e.at,who:[e.player],txt:`${N(e.player)} · Gimnasio ${e.gym|0} · ${esc(GYM[e.result]?.l||e.result)} (${sgn(GYM[e.result]?.pts||0)})`});
-  }
-  for(const s of spins)out.push({t:'spin',at:s.at,who:[s.who],txt:`${N(s.who)} gira la ruleta y le toca <b>${esc(s.reward)}</b>${s.reason?` · ${esc(s.reason)}`:''}`});
-  for(const r of randoms)out.push({t:'random',at:r.at,who:[r.who],txt:`${N(r.who)} genera ${r.kind==='leg'?'un legendario':'un Pokémon'}: <b>#${String(r.num|0).padStart(4,'0')} ${esc(r.name)}</b>`});
-  for(const d of Object.values(draws))if(d&&d.matches)out.push({t:'draw',at:d.at,who:d.order||[],txt:`Sorteo del gimnasio ${d.gym|0}: ${d.matches.map(m=>`${N(m[0])} vs ${N(m[1])}`).join(' · ')}`});
-  for(const t of trades){if(t.status!=='done')continue;
-    const txt=t.type==='trade'?`${N(t.from)} cambia ${esc(t.aLabel)} a ${N(t.to)} por ${esc(t.bLabel)}`:t.type==='spin'?`${N(t.from)} entrega ${esc(t.aLabel)} a ${N(t.to)} (ruleta)`:`${N(t.from)} regala ${esc(t.aLabel)} a ${N(t.to)}`;
-    out.push({t:'trade',at:t.doneAt||t.at,who:[t.from,t.to],txt})}
+/* Historial permanente: cada registro se copia una vez en la colección «log», que las reglas solo dejan añadir (no editar ni borrar). */
+let hlog=new Map(),logOk=null;const srcReady=new Set();const logBusy=new Set();
+const HN=id=>`<b>${esc(P(id)?.name||id)}</b>`;
+function histText(t,d){const N=HN;
+  if(t==='pvp')return `${N(d.winner)} gana a ${N(d.loser)}${d.gymDraw?` · sorteo del gimnasio ${d.gymDraw|0}`:''}`;
+  if(t==='gym')return `${N(d.player)} · Gimnasio ${d.gym|0} · ${esc(GYM[d.result]?.l||d.result)} (${sgn(GYM[d.result]?.pts||0)})`;
+  if(t==='spin')return `${N(d.who)} gira la ruleta y le toca <b>${esc(d.reward)}</b>${d.reason?` · ${esc(d.reason)}`:''}`;
+  if(t==='random')return `${N(d.who)} genera ${d.kind==='leg'?'un legendario':'un Pokémon'}: <b>#${String(d.num|0).padStart(4,'0')} ${esc(d.name)}</b>`;
+  if(t==='draw')return `Sorteo del gimnasio ${d.gym|0}: ${(d.matches||[]).map(m=>`${N(m[0])} vs ${N(m[1])}`).join(' · ')}`;
+  if(t==='trade')return d.type==='trade'?`${N(d.from)} cambia ${esc(d.aLabel)} a ${N(d.to)} por ${esc(d.bLabel)}`:d.type==='spin'?`${N(d.from)} entrega ${esc(d.aLabel)} a ${N(d.to)} (ruleta)`:`${N(d.from)} regala ${esc(d.aLabel)} a ${N(d.to)}`;
+  return '';
+}
+function histSources(){const out=[],clean=o=>{const c={...o};delete c._id;return JSON.parse(JSON.stringify(c))};
+  for(const e of events){if(e.type==='pvp')out.push({id:'ev-'+e._id,t:'pvp',at:e.at,who:[e.winner,e.loser],d:clean(e)});
+    else if(e.type==='gym')out.push({id:'ev-'+e._id,t:'gym',at:e.at,who:[e.player],d:clean(e)})}
+  for(const x of spins)out.push({id:'spin-'+(x._id||x.at+'-'+x.who),t:'spin',at:x.at,who:[x.who],d:clean(x)});
+  for(const r of randoms)out.push({id:'rnd-'+r.at+'-'+r.who,t:'random',at:r.at,who:[r.who],d:clean(r)});
+  for(const d of Object.values(draws))if(d&&d.matches)out.push({id:'draw-'+(d.gym|0)+'-'+d.at,t:'draw',at:d.at,who:d.order||[],d:clean({...d,matches:d.matches.map(m=>m.join('|'))})});
+  for(const t of trades)if(t.status==='done')out.push({id:'trade-'+t._id,t:'trade',at:t.doneAt||t.at,who:[t.from,t.to],d:clean(t)});
+  return out.filter(x=>x.at);
+}
+const unpack=x=>x.t==='draw'?{...x.d,matches:(x.d.matches||[]).map(m=>typeof m==='string'?m.split('|'):m)}:x.d;
+function syncLog(){if(!db||!online||logOk!==true||srcReady.size<5)return;
+  for(const x of histSources()){if(hlog.has(x.id)||logBusy.has(x.id))continue;logBusy.add(x.id);
+    db.doc('log/'+x.id).set({t:x.t,at:x.at,who:x.who,d:x.d,logged:Date.now()}).catch(()=>{}).finally(()=>logBusy.delete(x.id))}
+}
+function histItems(){const live=histSources(),liveIds=new Set(live.map(x=>x.id)),out=[],sure=srcReady.size>=5;
+  for(const [id,x] of hlog)out.push({t:x.t,at:x.at,who:x.who||[],txt:histText(x.t,unpack(x)),gone:sure&&!liveIds.has(id)});
+  for(const x of live)if(!hlog.has(x.id))out.push({t:x.t,at:x.at,who:x.who,txt:histText(x.t,unpack(x)),gone:false});
   return out.sort((a,b)=>(b.at||0)-(a.at||0));
 }
 function renderHist(){if(!$('v-historial').classList.contains('on'))return;
@@ -709,7 +729,8 @@ function renderHist(){if(!$('v-historial').classList.contains('on'))return;
   const ty=$('hType').value,who=$('hWho').value;
   const L=histItems().filter(i=>(!ty||i.t===ty)&&(!who||i.who.includes(who)));
   $('hCount').textContent=L.length+(L.length===1?' registro':' registros');
-  $('hist').innerHTML=L.length?L.slice(0,300).map(i=>`<li><span class="tag" style="box-shadow:inset 3px 0 0 ${HTAG[i.t][1]}">${HTAG[i.t][0]}</span><span class="txt">${i.txt}</span><time>${i.at?when(i.at):''}</time></li>`).join(''):'<li class="note">Todavía no hay nada registrado aquí.</li>';
+  $('hPerm').textContent=logOk===false?'Aviso: el historial permanente no está activado todavía (faltan las reglas de Firestore). Ahora mismo, lo que se borre desaparece de aquí.':logOk?'Historial permanente: lo borrado se sigue viendo aquí, marcado como «borrado».':'';
+  $('hist').innerHTML=L.length?L.slice(0,300).map(i=>`<li><span class="tag" style="box-shadow:inset 3px 0 0 ${HTAG[i.t][1]}">${HTAG[i.t][0]}</span><span class="txt">${i.txt}${i.gone?` <span class="gone">${i.t==='draw'?'repetido':'borrado'}</span>`:''}</span><time>${i.at?when(i.at):''}</time></li>`).join(''):'<li class="note">Todavía no hay nada registrado aquí.</li>';
 }
 
 /* ---------- scoring ---------- */
@@ -1138,14 +1159,15 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
     if(first){first=false;online=true;clearTimeout(timer);$('status').textContent='Datos del grupo en directo.';tryRemember()}
     loginMode();renderBoard();if(me){if(!$('cntMsg').textContent)loadCnt();if(me.admin)renderPw()}
   },()=>{$('status').textContent='Error leyendo la clasificación.'});
-  db.collection('events').onSnapshot(snap=>{events=snap.docs.map(d=>({...d.data(),_id:d.id}));renderBoard();renderDraws();renderHist()});
-  db.collection('draws').onSnapshot(snap=>{draws={};snap.docs.forEach(d=>draws[d.id]=d.data());renderDraws();renderHist()});
+  db.collection('events').onSnapshot(snap=>{srcReady.add('events');events=snap.docs.map(d=>({...d.data(),_id:d.id}));renderBoard();renderDraws();renderHist();syncLog()});
+  db.collection('draws').onSnapshot(snap=>{srcReady.add('draws');draws={};snap.docs.forEach(d=>draws[d.id]=d.data());renderDraws();renderHist();syncLog()});
   db.doc('config/rules').onSnapshot(s=>{cfg.rules=s.exists?s.data().list:null;renderRules()});
   db.doc('config/rewards').onSnapshot(s=>{cfg.rewards=s.exists?s.data().list:null;if(!spinning)drawWheel();renderLog();renderOdds()});
-  db.collection('spins').onSnapshot(snap=>{spins=snap.docs.map(d=>({...d.data(),_id:d.id}));renderLog();renderOdds();renderGen();renderHist()});
+  db.collection('spins').onSnapshot(snap=>{srcReady.add('spins');spins=snap.docs.map(d=>({...d.data(),_id:d.id}));renderLog();renderOdds();renderGen();renderHist();syncLog()});
   db.collection('mons').onSnapshot(snap=>{mons=snap.docs.map(d=>({...d.data(),_id:d.id}));renderBoxes();renderTrades()});
-  db.collection('trades').onSnapshot(snap=>{trades=snap.docs.map(d=>({...d.data(),_id:d.id}));renderTrades();renderHist()});
-  db.collection('randoms').onSnapshot(snap=>{randoms=snap.docs.map(d=>d.data());renderGen();renderHist()});
+  db.collection('trades').onSnapshot(snap=>{srcReady.add('trades');trades=snap.docs.map(d=>({...d.data(),_id:d.id}));renderTrades();renderHist();syncLog()});
+  db.collection('randoms').onSnapshot(snap=>{srcReady.add('randoms');randoms=snap.docs.map(d=>d.data());renderGen();renderHist();syncLog()});
+  db.collection('log').onSnapshot(snap=>{hlog=new Map(snap.docs.map(d=>[d.id,d.data()]));logOk=true;renderHist();syncLog()},()=>{logOk=false;renderHist();syncLog()});
 })();
 }
 </script>
