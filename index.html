@@ -929,6 +929,8 @@ function renderOdds(){const L=rewards(),cnt={};L.forEach(x=>cnt[x]=(cnt[x]||0)+1
 let draws={};
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const u=new Uint32Array(1);crypto.getRandomValues(u);const j=u[0]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const pchip=id=>{const p=P(id);return `<span class="dot" style="background:${p?.color}"></span>${esc(p?.name)}`};
+// Firestore no admite listas dentro de listas: cada combate se guarda como {a,b} y aquí se pasa a [a,b]
+const normDraw=d=>({...d,matches:(d.matches||[]).map(m=>Array.isArray(m)?m:typeof m==='string'?m.split('|'):[m.a,m.b])});
 function renderDraws(){
   $('draws').innerHTML=Array.from({length:8},(_,i)=>{const g=i+1,d=draws['gym-'+g];
     let body;
@@ -944,7 +946,7 @@ $('draws').addEventListener('click',async e=>{const b=e.target.closest('button')
   if(b.dataset.draw){const g=+b.dataset.draw;
     if(draws['gym-'+g]&&b.dataset.c!=='1'){b.dataset.c='1';b.textContent='¿Seguro? Pulsa otra vez';return}
     const order=shuffle(PLAYERS.map(p=>p.id)),pool=shuffle(order);
-    const dd={gym:g,order,matches:[[pool[0],pool[1]],[pool[2],pool[3]]],by:me.id,at:Date.now()};try{await db.doc('draws/gym-'+g).set(dd);draws['gym-'+g]=dd;renderDraws()}catch(x){b.textContent='Error'}}
+    const dd={gym:g,order,matches:[{a:pool[0],b:pool[1]},{a:pool[2],b:pool[3]}],by:me.id,at:Date.now()};try{await db.doc('draws/gym-'+g).set(dd);draws['gym-'+g]=normDraw(dd);renderDraws()}catch(x){b.textContent='Error'}}
   else if(b.dataset.win){const[g,k,x]=b.dataset.win.split('|').map(Number),m=draws['gym-'+g].matches[k];
     if(!me.admin&&!m.includes(me.id)){b.textContent='Solo los que combaten';return}
     if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='¿Ganó '+P(m[x]).name+'?';return}
@@ -1210,7 +1212,7 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
     loginMode();renderBoard();if(me){if(!$('cntMsg').textContent)loadCnt();if(me.admin)renderPw()}
   },()=>{$('status').textContent='Error leyendo la clasificación.'});
   db.collection('events').onSnapshot(snap=>{srcReady.add('events');events=snap.docs.map(d=>({...d.data(),_id:d.id}));renderBoard();renderDraws();renderHist();syncLog()});
-  db.collection('draws').onSnapshot(snap=>{srcReady.add('draws');draws={};snap.docs.forEach(d=>draws[d.id]=d.data());renderDraws();renderHist();syncLog()});
+  db.collection('draws').onSnapshot(snap=>{srcReady.add('draws');draws={};snap.docs.forEach(d=>draws[d.id]=normDraw(d.data()));renderDraws();renderHist();syncLog()});
   db.doc('config/rules').onSnapshot(s=>{cfg.rules=s.exists?s.data().list:null;renderRules()});
   db.doc('config/rewards').onSnapshot(s=>{cfg.rewards=s.exists?s.data().list:null;if(!spinning)drawWheel();renderLog();renderOdds()});
   db.collection('spins').onSnapshot(snap=>{srcReady.add('spins');spins=snap.docs.map(d=>({...d.data(),_id:d.id}));renderLog();renderOdds();renderGen();renderHist();syncLog()});
