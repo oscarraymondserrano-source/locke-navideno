@@ -1,6 +1,8 @@
-/* Pokédex de Boundless 2: puente entre la web (GitHub Pages) y Claude.
+/* Pokédex de Boundless 2: puente entre la web (GitHub Pages) y la IA.
    La web busca en su copia de la wiki y manda la pregunta junto con las páginas relevantes.
-   Este Worker guarda la clave de Anthropic (secreto ANTHROPIC_API_KEY) y devuelve la respuesta en streaming. */
+   Este Worker guarda la clave y devuelve la respuesta en streaming:
+   - con el secreto OPENAI_API_KEY usa ChatGPT (modelo en la variable OPENAI_MODEL, opcional);
+   - si no, con ANTHROPIC_API_KEY usa Claude. */
 import Anthropic from "@anthropic-ai/sdk";
 
 const ALLOWED_ORIGINS = [
@@ -8,6 +10,8 @@ const ALLOWED_ORIGINS = [
   "http://localhost:8765",
 ];
 const MODEL = "claude-opus-5-6";
+// se prueba el de OPENAI_MODEL y, si OpenAI dice que no existe, el siguiente de la lista
+const OPENAI_MODELS = ["gpt-5.6-terra", "gpt-5.4-mini", "gpt-5-mini", "gpt-4.1-mini", "gpt-4o-mini"];
 const LIMITS = { question: 600, turns: 8, turnChars: 4000, docs: 16, contextChars: 40000 };
 const RATE = { max: 30, windowMs: 10 * 60 * 1000 }; // por IP y por instancia del Worker
 
@@ -50,7 +54,7 @@ export default {
     if (request.method === "GET") return text("Pokédex de Boundless 2: funcionando.", 200, ok ? origin : "");
     if (request.method !== "POST") return text("Método no permitido", 405, ok ? origin : "");
     if (!ok) return text("Origen no permitido", 403);
-    if (!env.ANTHROPIC_API_KEY) return text("Falta configurar la clave ANTHROPIC_API_KEY en el Worker.", 500, origin);
+    if (!env.OPENAI_API_KEY && !env.ANTHROPIC_API_KEY) return text("Falta configurar la clave OPENAI_API_KEY en el Worker.", 500, origin);
     if (rateLimited(request.headers.get("CF-Connecting-IP") || "?")) return text("Demasiadas preguntas seguidas. Espera unos minutos.", 429, origin);
 
     let body;
@@ -77,6 +81,8 @@ export default {
       if (budget <= 0) break;
     }
     const userMsg = `<wiki>\n${docs.join("\n") || "(no se ha encontrado ninguna página relacionada)"}\n</wiki>\n\nPregunta: ${question}`;
+
+    if (env.OPENAI_API_KEY) return openai(env, history, userMsg, origin);
 
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {}) });
     const { readable, writable } = new TransformStream();
@@ -117,3 +123,59 @@ export default {
     return new Response(readable, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...cors(origin) } });
   },
 };
+
+let goodModel = "";
+async function openai(env, history, userMsg, origin) {
+  const base = (env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
+  const models = [...new Set([env.OPENAI_MODEL, goodModel, ...OPENAI_MODELS].filter(Boolean))];
+  const messages = [{ role: "system", content: SYSTEM }, ...history, { role: "user", content: userMsg }];
+  let res, lastErr = "";
+  for (const model of models) {
+    res = await fetch(base + "/chat/completions", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ model, messages, stream: true, max_completion_tokens: 8000 }),
+    }).catch(e => ({ ok: false, status: 0, text: async () => String(e) }));
+    if (res.ok) { goodModel = model; break; }
+    lastErr = await res.text().catch(() => "");
+    console.log("openai", model, res.status, lastErr.slice(0, 300));
+    // modelo inexistente o sin acceso: probar el siguiente
+    if ((res.status === 404 || res.status === 400 || res.status === 403) && /model/i.test(lastErr)) continue;
+    break;
+  }
+  if (!res.ok) {
+    const st = res.status;
+    const msg = st === 401 ? "La clave de OpenAI no es válida."
+      : st === 429 ? (/quota|billing/i.test(lastErr) ? "La cuenta de OpenAI no tiene saldo." : "ChatGPT está saturado. Prueba en un rato.")
+      : st >= 500 ? "ChatGPT no está disponible ahora mismo. Prueba en un rato."
+      : "No he podido contactar con ChatGPT.";
+    return text("⚠️ " + msg, 200, origin);
+  }
+  // SSE de OpenAI → texto plano
+  const { readable, writable } = new TransformStream();
+  const writer = writable.getWriter(), enc = new TextEncoder(), dec = new TextDecoder();
+  (async () => {
+    const reader = res.body.getReader(); let buf = "", finish = "";
+    try {
+      for (;;) {
+        const { done, value } = await reader.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (!line.startsWith("data:")) continue;
+          const data = line.slice(5).trim(); if (data === "[DONE]") continue;
+          let j; try { j = JSON.parse(data); } catch { continue; }
+          const c = j.choices && j.choices[0]; if (!c) continue;
+          if (c.delta && typeof c.delta.content === "string" && c.delta.content) await writer.write(enc.encode(c.delta.content));
+          if (c.finish_reason) finish = c.finish_reason;
+        }
+      }
+      if (finish === "length") await writer.write(enc.encode("\n\n…(respuesta cortada)"));
+      else if (finish === "content_filter") await writer.write(enc.encode("\n\nNo puedo responder a eso."));
+    } catch (e) {
+      try { await writer.write(enc.encode("\n\n⚠️ Se ha cortado la conexión con ChatGPT.")); } catch {}
+    } finally { try { await writer.close(); } catch {} }
+  })();
+  return new Response(readable, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...cors(origin) } });
+}
