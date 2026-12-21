@@ -1,12 +1,18 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Datos de la web. "creds" ya no se usa y queda cerrada.
     match /{col}/{doc} {
-      allow read, write: if col in ['players','events','draws','config','spins','randoms','creds','mons','trades'];
+      allow read, write: if col in ['players','events','draws','config','spins','randoms','mons','trades'];
     }
-    // Historial permanente: se puede leer y añadir, pero no modificar ni borrar.
+    // Historial permanente: se puede leer y añadir registros con la forma correcta, pero no modificar ni borrar.
     match /log/{doc} {
-      allow read, create: if true;
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['t','at','who','d','logged'])
+        && request.resource.data.t in ['pvp','gym','spin','random','draw','trade']
+        && request.resource.data.at is int
+        && request.resource.data.who is list && request.resource.data.who.size() <= 4
+        && request.resource.data.d is map && request.resource.data.d.size() <= 20;
     }
   }
 }
