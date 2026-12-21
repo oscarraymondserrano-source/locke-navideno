@@ -175,6 +175,12 @@ textarea{min-height:240px;resize:vertical;line-height:1.5}
 .trainers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:22px 0}
 .trainers button{min-height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px solid transparent;font-size:18px}
 .trainers button[aria-pressed=true]{border-color:var(--gold);background:#22305a}
+.games{display:grid;gap:12px;margin:22px 0}
+.games button{min-height:96px;display:flex;align-items:center;gap:14px;padding:14px 18px;text-align:left;border:2px solid transparent;font-size:18px}
+.games button:not(:disabled):hover{border-color:var(--gold);background:#22305a}
+.games button:disabled{opacity:.45;cursor:not-allowed}
+.games small{display:block;font-size:14px;color:var(--soft);font-weight:400}
+.linkbtn{background:none;border:0;color:var(--soft);text-decoration:underline;cursor:pointer;font:inherit;font-size:14px;padding:6px;min-height:0}
 #loginForm{display:grid;gap:10px;text-align:left}
 .err{color:#ff8a80;min-height:24px;margin-top:8px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -223,7 +229,12 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
       <svg width="58" height="46" style="position:absolute;top:-24px;left:34px;transform:rotate(14deg)"><use href="#hat"/></svg>
     </div>
     <h1 id="lt" style="margin-top:10px">Locke Navideño</h1>
-    <p style="color:var(--soft);margin:6px 0 0">Pokémon Negro Boundless 2 · Elige tu entrenador</p>
+    <p style="color:var(--soft);margin:6px 0 0" id="loginSub">Elige el juego</p>
+    <div class="games" id="games">
+      <button type="button" data-game="boundless2"><svg width="44" height="44" style="color:var(--red);flex:none"><use href="#pb"/></svg><span>Pokémon Negro Boundless 2<small>4 entrenadores · Locke en curso</small></span></button>
+      <button type="button" disabled aria-disabled="true"><svg width="44" height="44" style="color:#888;flex:none"><use href="#pb"/></svg><span>Más juegos<small>Próximamente</small></span></button>
+    </div>
+    <div id="stepTrainer" class="hidden">
     <div class="trainers" id="trainers"></div>
     <form id="loginForm" autocomplete="off" class="hidden">
       <p class="note" id="loginHint" style="margin:0"></p>
@@ -231,6 +242,8 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
       <input id="pw2" type="password" maxlength="32" placeholder="Repite la contraseña" aria-label="Repite la contraseña" class="hidden">
       <button class="primary" type="submit" id="loginBtn">Entrar</button>
     </form>
+    <button type="button" class="linkbtn" id="backGames">← Cambiar de juego</button>
+    </div>
     <div class="err" id="loginErr" role="alert"></div>
   </div>
 </div>
@@ -563,6 +576,10 @@ $('lights').innerHTML='<b></b>'.repeat(40);
 $('snow').innerHTML=Array.from({length:45},()=>{const s=2+Math.random()*4;return `<i style="left:${Math.random()*100}%;width:${s}px;height:${s}px;--dx:${(Math.random()*80-40).toFixed(0)}px;animation-duration:${(8+Math.random()*10).toFixed(1)}s;animation-delay:-${(Math.random()*18).toFixed(1)}s"></i>`}).join('');
 
 /* ---------- login ---------- */
+function showGames(){$('games').classList.remove('hidden');$('stepTrainer').classList.add('hidden');$('loginSub').textContent='Elige el juego';$('loginErr').textContent=''}
+$('games').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+  $('games').classList.add('hidden');$('stepTrainer').classList.remove('hidden');$('loginSub').textContent='Pokémon Negro Boundless 2 · Elige tu entrenador';$('trainers').querySelector('button')?.focus()});
+$('backGames').addEventListener('click',showGames);
 $('trainers').innerHTML=PLAYERS.map(p=>`<button type="button" data-id="${p.id}" aria-pressed="false"><svg width="34" height="34" style="color:${p.color}"><use href="#pb"/></svg>${esc(p.name)}</button>`).join('');
 $('trainers').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pick=b.dataset.id;for(const x of $('trainers').children)x.setAttribute('aria-pressed',x===b);$('loginErr').textContent='';loginMode();$('pw').focus()});
 const isNew=id=>!stats[id]?.pw;
@@ -584,7 +601,7 @@ $('loginForm').addEventListener('submit',async e=>{e.preventDefault();
   $('pw').value=$('pw2').value='';err.textContent='';login(pick);
 });
 function login(id){me=P(id);boxOwner=id;setTimeout(renderGen);store.set('rl-me',id+'|'+stats[id].pw);$('login').classList.add('hidden');renderMe();renderAll();if(me.admin)watchCreds()}
-$('logout').addEventListener('click',()=>{me=null;store.set('rl-me',null);$('login').classList.remove('hidden');$('pwCard').classList.add('hidden')});
+$('logout').addEventListener('click',()=>{me=null;store.set('rl-me',null);showGames();$('login').classList.remove('hidden');$('pwCard').classList.add('hidden')});
 function tryRemember(){if(me)return;const r=store.get('rl-me');if(!r)return;const[id,tag]=r.split('|');if(P(id)&&stats[id]?.pw&&stats[id].pw===tag)login(id);else store.set('rl-me',null)}
 function renderMe(){if(!me)return;
   $('meChip').innerHTML=`<span class="dot" style="background:${me.color}"></span>${esc(me.name)}${me.admin?' · admin':''}`;
