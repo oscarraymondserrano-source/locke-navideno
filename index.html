@@ -200,6 +200,10 @@ textarea{min-height:240px;resize:vertical;line-height:1.5}
 .h2h td.self{color:var(--line)}
 .h2h td.lead{color:var(--gold);font-weight:700}
 @media(max-width:600px){.hist li{grid-template-columns:minmax(0,1fr) auto}.hist .tag{grid-column:1/-1;justify-self:start}}
+.dlbtn{display:inline-flex;align-items:center;gap:14px;background:var(--red);color:#fff;text-decoration:none;border-radius:14px;padding:14px 22px;font-weight:700;font-size:18px;box-shadow:0 6px 20px #0006}
+.dlbtn small{display:block;font-weight:400;font-size:13px;opacity:.9}
+.dlbtn:hover{filter:brightness(1.1)}
+ol.steps{margin:0 0 12px;padding-left:22px;display:grid;gap:8px}
 .typepick{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
 .tbtn{border:2px solid var(--c);background:transparent;color:var(--ink);font-size:15px}
 .tbtn[aria-pressed=true]{background:var(--c);color:#fff;text-shadow:0 1px 2px #0009;box-shadow:0 0 0 3px var(--gold)}
@@ -279,6 +283,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
       <a href="#normas">Normas</a>
       <a href="#historial">Historial</a>
       <a href="#tipos">Tipos</a>
+      <a href="#descarga">Descarga</a>
     </nav>
     <div class="me">
       <span class="chip" id="meChip"></span>
@@ -584,6 +589,33 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
     </div>
   </section>
 </div>
+<!-- DESCARGA -->
+<div class="view" id="v-descarga">
+  <section class="band">
+    <div class="wrap grid2">
+      <div>
+        <h2>Descargar el juego</h2>
+        <p class="note" style="margin:8px 0 20px">Pokémon Negro Boundless 2 es un parche que se aplica sobre tu propia copia de Pokémon Negro 2 (versión de Nintendo DS). La descarga oficial está en la wiki del juego.</p>
+        <a class="dlbtn" href="https://boundlessblack2wiki.com/download/" target="_blank" rel="noopener">
+          <svg width="30" height="30" style="color:var(--red)"><use href="#pb"/></svg>
+          <span>Ir a la descarga<small>boundlessblack2wiki.com · parche v1.1.0</small></span>
+        </a>
+        <p class="note" style="margin-top:14px">Antes de empezar el Locke, comprobad que todos tenéis la misma versión del parche.</p>
+      </div>
+      <div class="card">
+        <h3>Cómo instalarlo</h3>
+        <ol class="steps">
+          <li>Descarga el parche <code>.xdelta</code> desde la wiki (MediaFire o MEGA). Si viene comprimido, descomprímelo.</li>
+          <li>Ten a mano tu archivo <code>.nds</code> original de Pokémon Negro 2, sin modificar. Guarda una copia.</li>
+          <li>Abre un parcheador XDelta: XDelta Patcher en el navegador o Delta Patcher en el ordenador (los enlaces están en la wiki).</li>
+          <li>Elige tu <code>.nds</code> original y el parche, aplícalo y guarda el resultado como un archivo nuevo.</li>
+          <li>Abre el archivo nuevo en un emulador de Nintendo DS. El creador recomienda <b>melonDS</b>.</li>
+        </ol>
+        <p class="note">Si da error de «source mismatch», el <code>.nds</code> no es el original o no es Negro 2. Haz copia de tus partidas antes de cambiar de versión.</p>
+      </div>
+    </div>
+  </section>
+</div>
 </main>
 
 <footer><div class="wrap">Locke Navideño · Pokémon Negro Boundless 2 · ¡Felices fiestas!</div></footer>
@@ -682,7 +714,7 @@ function renderMe(){if(!me)return;
 }
 
 /* ---------- routing ---------- */
-const VIEWS=['clasificacion','combates','ruleta','cajas','intercambios','normas','historial','tipos'];
+const VIEWS=['clasificacion','combates','ruleta','cajas','intercambios','normas','historial','tipos','descarga'];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'clasificacion';
   VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
   document.querySelectorAll('#nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
