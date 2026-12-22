@@ -1303,7 +1303,7 @@ function renderBoxes(){
   $('savCard').classList.toggle('hidden',!me||boxOwner!==me.id);
   $('exCard').classList.toggle('hidden',!me||boxOwner!==me.id);renderExport();
   $('dlBox').classList.toggle('hidden',!me||boxOwner!==me.id);
-  renderDetail();
+  renderDetail();window.BB2Team?.render();
 }
 $('slots').addEventListener('click',e=>{const b=e.target.closest('[data-mon]');if(!b)return;selMon=b.dataset.mon;renderBoxes()});
 function renderDetail(){const m=mons.find(x=>x._id===selMon);
@@ -1587,10 +1587,13 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
   db.collection('randoms').onSnapshot(snap=>{srcReady.add('randoms');randoms=snap.docs.map(d=>d.data());renderGen();renderHist();syncLog()});
   db.collection('log').onSnapshot(snap=>{hlog=new Map(snap.docs.map(d=>[d.id,d.data()]));logOk=true;renderHist();syncLog();watchMons();renderCheats();renderBoard()},()=>{logOk=false;renderHist();syncLog();renderCheats()});
 })();
+// lo que necesita teambuilder.js
+window.LOCKE={$,esc,fmt,store,DEX,slug,spr,sprPct,monName,monLabel,ownMons,isMine,calcStats,loadMD,get me(){return me},get mons(){return mons},get db(){return db},get online(){return online},get MD(){return MD}};
 }
 </script>
 <script src="sav.js?v=20261222b"></script>
-<script src="types.js?v=20261222b"></script>
+<script src="types.js?v=20261222c"></script>
+<script src="teambuilder.js?v=20261222c"></script>
 <script src="ai-config.js?v=20261222b"></script>
 <script src="chatbot.js?v=20261222b"></script>
 </body>

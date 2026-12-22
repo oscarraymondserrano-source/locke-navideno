@@ -28,6 +28,7 @@
 
   const $ = id => document.getElementById(id);
   const badge = t => `<span class="tbadge" style="background:${COL[t]}">${ES[t]}</span>`;
+  window.BB2Types = {T, ES, eff, badge}; // lo usa teambuilder.js
   const list = ts => ts.length ? ts.map(badge).join('') : '<span class="note">Ninguno</span>';
   let sel = [];
 
