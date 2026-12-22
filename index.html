@@ -567,7 +567,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
       </div>
 
       <h2 style="margin-top:40px">Ruleta de cambio</h2>
-      <p class="note" style="margin:8px 0 20px;max-width:70ch">Elige hasta qué número entra en la ruleta (por ejemplo del 1 al 17). Si sale el 17, el que da pasa el Pokémon del hueco 17 de su caja.</p>
+      <p class="note" style="margin:8px 0 20px;max-width:70ch">En la ruleta salen los Pokémon de la caja del que da. El que salga pasa a la caja del que recibe.</p>
       <div class="rwrap">
         <div>
           <div class="wheel">
@@ -582,9 +582,9 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
             <div class="row" style="align-items:end">
               <div style="flex:1 1 140px"><label class="f" for="cGiver">Da</label><select id="cGiver"></select></div>
               <div style="flex:1 1 140px"><label class="f" for="cTarget">Recibe</label><select id="cTarget"></select></div>
-              <div style="flex:1 1 100px"><label class="f" for="cMax">Del 1 al</label><input id="cMax" type="number" min="2" max="120" value="17" inputmode="numeric"></div>
+
             </div>
-            <label class="chk" style="display:flex;gap:10px;align-items:center;min-height:44px;margin-top:8px"><input type="checkbox" id="cOnly" style="width:22px;height:22px;min-height:0"> Solo huecos con Pokémon</label>
+            <label class="chk" style="display:flex;gap:10px;align-items:center;min-height:44px;margin-top:8px"><input type="checkbox" id="cOnly" style="width:22px;height:22px;min-height:0"> Solo el equipo (🎒)</label>
             <div class="msg" id="cInfo"></div>
           </div>
           <div class="card">
@@ -729,7 +729,7 @@ const DEFAULT_RULES=[
   'El generador legendario solo se desbloquea cuando la ruleta te da LEGENDARIO: saca un legendario, singular o ultraente al azar.',
   'Antes de empezar el juego, cada uno hace una tirada inicial de la ruleta.',
   'Cada uno sube sus Pokémon de PKHeX a su caja (pestaña Cajas). Los intercambios y pases se hacen desde la pestaña Intercambios.',
-  'Ruleta de cambio: se elige el rango de números (por ejemplo del 1 al 17) y el que da pasa el Pokémon del hueco que salga.',
+  'Ruleta de cambio: en la ruleta salen los Pokémon de la caja del que da, y el que salga pasa al que recibe.',
   'Cada uno registra sus gimnasios, combates y muertes en esta web el mismo día.'
 ];
 const DEFAULT_REWARDS=["🍀 Inmunidad", "🎲 Pokémon Random", "🎰 Segundo giro", "🌿 Captura extra", "👥 Pareja obligatoria", "🎲 Pokémon Random", "✨ Cambio de habilidad", "🎰 Segundo giro", "🍃 Menta", "💖 Revivir un caído", "🌿 Captura extra", "🔄 Cambio obligatorio", "🎲 Pokémon Random", "😐 NADA", "🎰 Segundo giro", "🌿 Captura extra", "💖 Revivir un caído", "🍀 Inmunidad", "🎲 Pokémon Random", "👥 Pareja obligatoria", "🌿 Captura extra", "🎰 Segundo giro", "✨ Cambio de habilidad", "🔄 Cambio obligatorio", "🎲 Pokémon Random", "💖 Revivir un caído", "🌿 Captura extra", "🎰 Segundo giro", "⭐ LEGENDARIO", "🎲 Pokémon Random", "🍀 Inmunidad", "🌿 Captura extra", "🎰 Segundo giro", "👥 Pareja obligatoria", "🎲 Pokémon Random", "💖 Revivir un caído", "✨ Cambio de habilidad", "🌿 Captura extra", "🎰 Segundo giro", "🔄 Cambio obligatorio", "🎲 Pokémon Random", "😐 NADA", "🍀 Inmunidad", "🌿 Captura extra", "🎰 Segundo giro", "🍃 Menta", "💖 Revivir un caído", "🎲 Pokémon Random", "👥 Pareja obligatoria", "🌿 Captura extra", "✨ Cambio de habilidad", "🎰 Segundo giro", "🔄 Cambio obligatorio", "🎲 Pokémon Random", "💖 Revivir un caído", "🌿 Captura extra", "🎰 Segundo giro", "🍀 Inmunidad", "🎲 Pokémon Random", "👥 Pareja obligatoria", "🌿 Captura extra", "🎰 Segundo giro", "✨ Cambio de habilidad", "💖 Revivir un caído", "🎲 Pokémon Random", "🌿 Captura extra", "🔄 Cambio obligatorio", "🎰 Segundo giro", "😐 NADA", "🍃 Menta", "🎲 Pokémon Random", "🍀 Inmunidad", "🌿 Captura extra", "🎰 Segundo giro", "💖 Revivir un caído", "🎲 Pokémon Random", "✨ Cambio de habilidad", "👥 Pareja obligatoria", "🌿 Captura extra", "🎰 Segundo giro", "🔄 Cambio obligatorio", "🎲 Pokémon Random", "💖 Revivir un caído", "🌿 Captura extra", "🍃 Menta"];
@@ -1009,7 +1009,7 @@ const SEG=['#e8392b','#f4f4f4','#1f8a55','#ffcb05','#5fd0ff','#1d2b55'];
 let rot=0,spinning=false;
 const cv=$('wheel'),wheelObs=new ResizeObserver(()=>drawWheel());wheelObs.observe(cv);
 const drawWheel=()=>paintWheel(cv,rewards(),rot);
-function paintWheel(cv,L,rot){const w=cv.clientWidth;if(!w)return;const d=devicePixelRatio||1;cv.width=cv.height=w*d;const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);
+function paintWheel(cv,L,rot,names){const w=cv.clientWidth;if(!w)return;const d=devicePixelRatio||1;cv.width=cv.height=w*d;const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);
   const n=L.length,a=2*Math.PI/n,R=w/2,short=L.every(x=>x.length<=4);
   c.clearRect(0,0,w,w);c.beginPath();c.arc(R,R,R-2,0,7);c.fillStyle='#111';c.fill();
   for(let i=0;i<n;i++){const s=rot+i*a;let col=SEG[i%SEG.length];if(i===n-1&&n%SEG.length===1)col=SEG[3];
@@ -1017,8 +1017,8 @@ function paintWheel(cv,L,rot){const w=cv.clientWidth;if(!w)return;const d=device
     c.save();c.translate(R,R);c.rotate(s+a/2);c.textAlign='right';c.textBaseline='middle';
     c.fillStyle=['#f4f4f4','#ffcb05','#5fd0ff'].includes(col)?'#111':'#fff';
     if(short){c.font=`700 ${Math.max(9,Math.min(20,R*a*0.55))}px Rubik,sans-serif`;c.fillText(L[i],R-14,1)}
-    else if(n>24){const em=[...L[i]][0];c.font=`${Math.max(9,Math.min(20,R*a*0.8))}px sans-serif`;c.fillText(em,R-14,1)}
-    else{c.font=`600 ${Math.max(11,Math.min(17,R/13))}px Rubik,sans-serif`;
+    else if(n>24&&!names){const em=[...L[i]][0];c.font=`${Math.max(9,Math.min(20,R*a*0.8))}px sans-serif`;c.fillText(em,R-14,1)}
+    else{c.font=`600 ${names?Math.max(8,Math.min(17,R/13,R*a*0.7)):Math.max(11,Math.min(17,R/13))}px Rubik,sans-serif`;
     let t=L[i];while(c.measureText(t).width>R*0.68&&t.length>3)t=t.slice(0,-2)+'…';
     c.fillText(t,R-20,0)}c.restore()}
 }
@@ -1500,15 +1500,14 @@ function renderTrades(){
   const done=trades.filter(t=>t.status==='done').sort((a,b)=>(b.doneAt||b.at)-(a.doneAt||a.at)).slice(0,40);
   $('tradeLog').innerHTML=done.length?done.map(t=>{let txt;
     if(t.type==='trade')txt=`<b>${esc(P(t.from)?.name)}</b> y <b>${esc(P(t.to)?.name)}</b> intercambian ${esc(t.aLabel)} ⇄ ${esc(t.bLabel)}`;
-    else if(t.type==='spin')txt=`🎡 Ruleta (1–${t.max|0}): sale el ${t.k|0}. <b>${esc(P(t.from)?.name)}</b> pasa ${esc(t.aLabel)} a <b>${esc(P(t.to)?.name)}</b>`;
+    else if(t.type==='spin')txt=t.byName?`🎡 Ruleta de cambio (${t.max|0} Pokémon): <b>${esc(P(t.from)?.name)}</b> pasa ${esc(t.aLabel)} a <b>${esc(P(t.to)?.name)}</b>`:`🎡 Ruleta (1–${t.max|0}): sale el ${t.k|0}. <b>${esc(P(t.from)?.name)}</b> pasa ${esc(t.aLabel)} a <b>${esc(P(t.to)?.name)}</b>`;
     else txt=`<b>${esc(P(t.from)?.name)}</b> pasa ${esc(t.aLabel)} a <b>${esc(P(t.to)?.name)}</b>`;
     return `<li><span class="txt">${txt}</span><time>${when(t.doneAt||t.at)}</time></li>`}).join(''):'<li class="note">Aún no hay intercambios.</li>';
   wheel2Info();
 }
 $('tTo').addEventListener('change',()=>monOpts($('tTo').value,$('tTheirs')));
 $('cGiver').addEventListener('change',()=>{renderTrades();drawWheel2()});
-['cMax','cOnly','cTarget'].forEach(id=>$(id).addEventListener('change',()=>{wheel2Info();drawWheel2()}));
-$('cMax').addEventListener('input',()=>{wheel2Info();drawWheel2()});
+['cOnly','cTarget'].forEach(id=>$(id).addEventListener('change',()=>{wheel2Info();drawWheel2()}));
 
 async function moveMon(m,to,slot){const n={...m,owner:to,slot:slot??firstFree(to)};await db.doc('mons/'+m._id).set(strip(n));Object.assign(m,n)}
 const logId=()=>Date.now()+'-'+Math.random().toString(36).slice(2,8);
@@ -1537,30 +1536,28 @@ $('pending').addEventListener('click',async e=>{const b=e.target.closest('[data-
 /* ---------- ruleta de cambio ---------- */
 let rot2=0,spinning2=false,lastSpin=null;
 const cv2=$('wheel2'),w2obs=new ResizeObserver(()=>drawWheel2());w2obs.observe(cv2);
-function wheelNums(){const g=$('cGiver').value||me?.id,max=Math.max(2,Math.min(120,parseInt($('cMax').value,10)||2));
-  if($('cOnly').checked){const L=ownMons(g).map(m=>m.slot).filter(s=>s<=max);return L.length?L:[]}
-  return Array.from({length:max},(_,i)=>i+1)}
+function wheelMons(){const g=$('cGiver').value||me?.id,L=ownMons(g);return $('cOnly').checked&&L.some(m=>m.team)?L.filter(m=>m.team):L}
 function wheel2Info(){if(!me){$('cInfo').textContent='';return}const g=$('cGiver').value||me.id,L=ownMons(g);
-  $('cInfo').textContent=`${P(g)?.name} tiene ${L.length} Pokémon en la caja${L.length?` (último hueco: ${L[L.length-1].slot})`:''}.`}
-function drawWheel2(){const L=wheelNums();paintWheel(cv2,L.length?L.map(String):['—','—'],rot2)}
-$('spin2').addEventListener('click',()=>{if(spinning2||!me)return;const L=wheelNums();
-  if(!L.length){$('result2').innerHTML='<p class="note">No hay huecos con Pokémon en ese rango.</p>';return}
+  $('cInfo').textContent=`En la ruleta: ${wheelMons().length} Pokémon de ${P(g)?.name}.`}
+function drawWheel2(){const L=wheelMons();paintWheel(cv2,L.length?L.map(m=>monName(m)):['—','—'],rot2,true)}
+$('spin2').addEventListener('click',()=>{if(spinning2||!me)return;const L=wheelMons();
+  if(!L.length){$('result2').innerHTML='<p class="note">No tiene Pokémon en la caja.</p>';return}
   const n=L.length,a=2*Math.PI/n,u=new Uint32Array(1);crypto.getRandomValues(u);const i=u[0]%n;
   let target=-Math.PI/2-(i+.5)*a+(Math.random()-.5)*a*0.6;target=rot2-(rot2%(2*Math.PI))+target-2*Math.PI*6;while(target>rot2-2*Math.PI*5)target-=2*Math.PI;
   const start=rot2,dur=matchMedia('(prefers-reduced-motion: reduce)').matches?10:4800,t0=performance.now();
   spinning2=true;$('spin2').disabled=true;$('result2').innerHTML='<p class="note">Girando…</p>';
-  const ease=t=>1-(1-t)**4,giver=$('cGiver').value,to=$('cTarget').value,max=Math.max(...L);
-  (function f(now){const t=Math.min(1,(now-t0)/dur);rot2=start+(target-start)*ease(t);drawWheel2();if(t<1)requestAnimationFrame(f);else{spinning2=false;$('spin2').disabled=false;lastSpin={giver,to,k:L[i],max};showSpin()}})(t0);
+  const ease=t=>1-(1-t)**4,giver=$('cGiver').value,to=$('cTarget').value,max=L.length;
+  (function f(now){const t=Math.min(1,(now-t0)/dur);rot2=start+(target-start)*ease(t);drawWheel2();if(t<1)requestAnimationFrame(f);else{spinning2=false;$('spin2').disabled=false;lastSpin={giver,to,id:L[i]._id,k:L[i].slot,max};showSpin()}})(t0);
 });
-function showSpin(){const s=lastSpin;if(!s)return;const m=ownMons(s.giver).find(x=>x.slot===s.k);
-  $('result2').innerHTML=`<p class="note">Ha salido el</p><div class="prize">${s.k}</div>`+(m?
-    `<div class="genout" style="justify-content:center;margin-top:8px">${m.species?spr(m.species,1):''}<div style="text-align:left"><b>${esc(monName(m))}</b><div class="note">Hueco ${s.k} de ${esc(P(s.giver).name)} → ${esc(P(s.to).name)}</div></div></div>
+function showSpin(){const s=lastSpin;if(!s)return;const m=ownMons(s.giver).find(x=>x._id===s.id);
+  $('result2').innerHTML=`<p class="note">Ha salido</p>`+(m?
+    `<div class="genout" style="justify-content:center;margin-top:8px">${m.species?spr(m.species,1):''}<div style="text-align:left"><b>${esc(monName(m))}</b><div class="note">De ${esc(P(s.giver).name)} → ${esc(P(s.to).name)}</div></div></div>
      <button class="primary" id="doSpin" style="margin-top:10px">Pasar a ${esc(P(s.to).name)}</button><div class="msg" id="spinMsg"></div>`
-    :`<p class="note">El hueco ${s.k} de ${esc(P(s.giver).name)} está vacío: gira otra vez.</p>`);
+    :`<p class="note">Ese Pokémon ya no está en la caja de ${esc(P(s.giver).name)}: gira otra vez.</p>`);
   $('doSpin')?.addEventListener('click',async()=>{const msg=$('spinMsg');if(!online){msg.textContent='Sin conexión.';return}
-    const mm=ownMons(s.giver).find(x=>x.slot===s.k);if(!mm){msg.textContent='Ese Pokémon ya no está.';return}
+    const mm=ownMons(s.giver).find(x=>x._id===s.id);if(!mm){msg.textContent='Ese Pokémon ya no está.';return}
     const label=monLabel(mm);
-    try{await moveMon(mm,s.to);const t={type:'spin',from:s.giver,to:s.to,a:mm._id,aLabel:label,k:s.k,max:s.max,status:'done',by:me.id,at:Date.now(),doneAt:Date.now()};const id=logId();await db.doc('trades/'+id).set(t);upsert(trades,{...t,_id:id});
+    try{await moveMon(mm,s.to);const t={type:'spin',from:s.giver,to:s.to,a:mm._id,aLabel:label,k:s.k,max:s.max,byName:1,status:'done',by:me.id,at:Date.now(),doneAt:Date.now()};const id=logId();await db.doc('trades/'+id).set(t);upsert(trades,{...t,_id:id});
       lastSpin=null;$('result2').innerHTML=`<p class="note">Hecho: ${esc(monName(mm))} está ahora en la caja de ${esc(P(s.to).name)}.</p>`;renderBoxes();renderTrades();drawWheel2()}
     catch(x){msg.textContent='No se pudo pasar.'}});
 }
