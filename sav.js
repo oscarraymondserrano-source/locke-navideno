@@ -1,5 +1,5 @@
 /* Lector de partidas (.sav) de Pokémon Negro 2 / Boundless Black 2.
-   Lee el equipo y las 24 cajas del PC. Usa la numeración interna del romhack (mondata.json → i). Solo lee, nunca escribe. */
+   Lee el equipo y las 24 cajas del PC. Usa la numeración interna del romhack (mondata.json → i). Solo lee; quien escribe es sav-core.js. */
 (function (root) {
   const ORDER = ['ABCD','ABDC','ACBD','ACDB','ADBC','ADCB','BACD','BADC','BCAD','BCDA','BDAC','BDCA','CABD','CADB','CBAD','CBDA','CDAB','CDBA','DABC','DACB','DBAC','DBCA','DCAB','DCBA'];
   const PARTY = 0x18E00, BOXES = 0x400, BOX_SIZE = 0x1000, NBOX = 24;
@@ -108,5 +108,5 @@
     return {party, boxes};
   }
 
-  root.BB2Sav = {parse};
+  root.BB2Sav = {parse, _: {ORDER, PARTY, BOXES, BOX_SIZE, NBOX, crypt, decode, expAt, mon, u16, u32}}; // «_» lo usa sav-core.js
 })(typeof window !== 'undefined' ? window : globalThis);

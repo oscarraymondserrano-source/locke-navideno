@@ -294,6 +294,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
       <a href="#combates">Combates</a>
       <a href="#ruleta">Ruleta</a>
       <a href="#cajas">Cajas</a>
+      <a href="#editor">Editar partida</a>
       <a href="#intercambios">Intercambios</a>
       <a href="#normas">Normas</a>
       <a href="#historial">Historial</a>
@@ -672,6 +673,8 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
     </div>
   </section>
 </div>
+<!-- EDITAR PARTIDA (sav-edit.js) -->
+<div class="view" id="v-editor"></div>
 <!-- DESCARGA -->
 <div class="view" id="v-descarga">
   <section class="band">
@@ -799,7 +802,7 @@ function renderMe(){if(!me)return;
 }
 
 /* ---------- routing ---------- */
-const VIEWS=['clasificacion','combates','ruleta','cajas','intercambios','normas','historial','trampas','tipos','descarga'];
+const VIEWS=['clasificacion','combates','ruleta','cajas','editor','intercambios','normas','historial','trampas','tipos','descarga'];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'clasificacion';
   VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
   document.querySelectorAll('#nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
@@ -1377,8 +1380,11 @@ async function syncSav(bytes,label){if(!me)return;if(!online){savSay('Sin conexi
   await loadMD();let r;try{r=BB2Sav.parse(bytes,MD)}catch(x){savSay(x.message||'No he podido leer la partida.');return}
   const list=[...r.party,...r.boxes].filter(x=>!x.egg&&x.num),owner=me.id;
   const old=new Map(mons.filter(m=>m.owner===owner&&m.src==='sav').map(m=>[m._id,m])),taken=new Set(),keep=new Set();let wrote=0,del=0;
-  const now=Date.now();
-  for(const x of list){let id='sav-'+owner+'-'+x.pid.toString(16)+'-'+x.ivs.map(v=>v.toString(32)).join('');while(keep.has(id))id+='x';const prev=old.get(id)||mons.find(m=>m._id===id);
+  const now=Date.now(),pre=x=>'sav-'+owner+'-'+x.pid.toString(16)+'-',sid=x=>pre(x)+x.ivs.map(v=>v.toString(32)).join(''),here=new Set(list.map(sid));
+  for(const x of list){let id=sid(x);while(keep.has(id))id+='x';
+    // si solo han cambiado los IVs es el mismo Pokémon: conserva hueco, equipos e historial de Trampas
+    if(!old.has(id)){const was=[...old.keys()].find(k=>k.startsWith(pre(x))&&!keep.has(k)&&!here.has(k));if(was)id=was}
+    const prev=old.get(id)||mons.find(m=>m._id===id);
     if(prev&&prev.owner!==owner)continue; // ya se ha cambiado en la web a otro jugador
     keep.add(id);
     const slot=prev?prev.slot:firstFree(owner,taken);taken.add(slot);
@@ -1587,11 +1593,13 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
   db.collection('randoms').onSnapshot(snap=>{srcReady.add('randoms');randoms=snap.docs.map(d=>d.data());renderGen();renderHist();syncLog()});
   db.collection('log').onSnapshot(snap=>{hlog=new Map(snap.docs.map(d=>[d.id,d.data()]));logOk=true;renderHist();syncLog();watchMons();renderCheats();renderBoard()},()=>{logOk=false;renderHist();syncLog();renderCheats()});
 })();
-// lo que necesita teambuilder.js
-window.LOCKE={get badges(){return me?[...calc()[me.id].gyms].sort((a,b)=>a-b):[]},$,esc,fmt,store,DEX,slug,spr,sprPct,monName,monLabel,ownMons,isMine,calcStats,loadMD,get me(){return me},get mons(){return mons},get db(){return db},get online(){return online},get MD(){return MD}};
+// lo que necesitan teambuilder.js y sav-edit.js
+window.LOCKE={get savHandle(){return savHandle},get badges(){return me?[...calc()[me.id].gyms].sort((a,b)=>a-b):[]},$,esc,fmt,store,DEX,slug,spr,sprPct,monName,monLabel,ownMons,isMine,calcStats,loadMD,get me(){return me},get mons(){return mons},get db(){return db},get online(){return online},get MD(){return MD}};
 }
 </script>
-<script src="sav.js?v=20261222b"></script>
+<script src="sav.js?v=20261222g"></script>
+<script src="sav-core.js?v=20261222g"></script>
+<script src="sav-edit.js?v=20261222g"></script>
 <script src="types.js?v=20261222c"></script>
 <script src="teambuilder.js?v=20261222e"></script>
 <script src="ai-config.js?v=20261222b"></script>
