@@ -170,6 +170,88 @@ function fbEnd(){fb.run=false;const [a,b]=fb.sc,me=API.me();if(fb.ids){onlFbEnd(
   if(fb.mode==='cpu'&&me){const r=REC.futbol?.[me.id]||{w:0,l:0,d:0,gf:0};const k=a>b?'w':a<b?'l':'d';API.save('futbol',me.id,{...r,[k]:(r[k]|0)+1,gf:(r.gf|0)+a,at:Date.now()})}
   $('fbOver').innerHTML=`<h3 style="margin:0">Final: ${a} - ${b}</h3><p style="margin:0">${txt}</p><button class="primary" data-act="fb">Otra vez</button>`;$('fbOver').classList.remove('hidden')}
 
+/* ===================== 4 EN RAYA ===================== */
+const CW=7,CR=6;let c4=null;
+function c4New(mode){c4={g:Array.from({length:CR},()=>Array(CW).fill(0)),turn:1,mode,over:0,win:[],last:-1,n:0};c4Draw()}
+function c4Drop(g,c,who){for(let r=CR-1;r>=0;r--)if(!g[r][c]){g[r][c]=who;return r}return -1}
+function c4Line(g,r,c){const w=g[r][c];for(const[dr,dc]of[[0,1],[1,0],[1,1],[1,-1]]){let L=[[r,c]];
+  for(const s of[1,-1]){let rr=r+dr*s,cc=c+dc*s;while(rr>=0&&rr<CR&&cc>=0&&cc<CW&&g[rr][cc]===w){L.push([rr,cc]);rr+=dr*s;cc+=dc*s}}if(L.length>=4)return L}return null}
+function c4Play(c){if(!c4||c4.over)return false;const r=c4Drop(c4.g,c,c4.turn);if(r<0)return false;c4.n++;c4.last=r*CW+c;
+  const L=c4Line(c4.g,r,c);if(L){c4.over=c4.turn;c4.win=L.map(([a,b])=>a*CW+b)}else if(c4.n>=CW*CR)c4.over=3;c4.turn=3-c4.turn;return true}
+function c4Cpu(){const cols=[3,2,4,1,5,0,6].filter(c=>!c4.g[0][c]);const tryW=(c,w)=>{const g=c4.g.map(x=>x.slice()),r=c4Drop(g,c,w);return r>=0&&c4Line(g,r,c)};
+  let c=cols.find(c=>tryW(c,2));if(c==null)c=cols.find(c=>tryW(c,1));
+  if(c==null){const safe=cols.filter(c=>{const g=c4.g.map(x=>x.slice()),r=c4Drop(g,c,2);if(r<=0)return true;g[r-1][c]=1;return !c4Line(g,r-1,c)});const L=safe.length?safe:cols;c=L[Math.random()<.7?0:Math.floor(Math.random()*L.length)]}
+  c4Play(c);c4Draw();c4End()}
+function c4Click(c){if(!c4||c4.over)return;if(c4.mode==='cpu'&&c4.turn===2)return;
+  if(c4.mode==='online'){if(c4.turn!==c4.color||c4.g[0][c])return;onlC4Move(c);return}
+  if(!c4Play(c))return;c4Draw();c4End();if(!c4.over&&c4.mode==='cpu')setTimeout(c4Cpu,350)}
+function c4End(){if(!c4.over||c4.mode!=='cpu'||!API.me())return;const id=API.me().id,r=REC.c4?.[id]||{w:0,l:0,d:0},k=c4.over===1?'w':c4.over===2?'l':'d';API.save('c4',id,{...r,[k]:(r[k]|0)+1,at:Date.now()})}
+function c4Mon(who){if(c4.ids)return API.team(c4.ids[who-1])[0]||(who===1?25:133);const me=API.me(),L=me?API.team(me.id):[];return who===1?(L[0]||25):(c4.mode==='cpu'?94:(L[1]||133))}
+function c4Name(who){if(c4.ids)return API.name(c4.ids[who-1]);if(who===1){const me=API.me();return me?API.name(me.id):'Jugador 1'}return c4.mode==='cpu'?'Rudolf':'Jugador 2'}
+function c4Draw(){const B=$('c4Board');if(!B||!c4)return;const m=[c4Mon(1),c4Mon(2)];
+  B.innerHTML=Array.from({length:CR*CW},(_,i)=>{const r=Math.floor(i/CW),c=i%CW,v=c4.g[r][c];
+    return `<button class="c4c" data-c="${c}" aria-label="Columna ${c+1}">${v?`<span class="c4t p${v}${c4.win.includes(i)?' win':''}${c4.last===i?' drop':''}"><i style="${sprCss(m[v-1])}"></i></span>`:''}</button>`}).join('');
+  $('c4Msg').textContent=c4.over?(c4.over===3?'Empate: tablero lleno.':`¡4 en raya! Gana ${c4Name(c4.over)}${c4.mode==='online'&&c4.over===c4.color?' 🎉':''}.`)
+    :c4.mode==='online'?`Online contra ${c4Name(3-c4.color)} · ${c4.turn===c4.color?'¡Te toca!':'Le toca a '+c4Name(c4.turn)}`
+    :`Turno de ${c4Name(c4.turn)}${c4.mode==='cpu'&&c4.turn===2?' · pensando…':''}`}
+function c4Replay(moves){const keep={color:c4.color,ids:c4.ids,gid:c4.gid};c4New('online');Object.assign(c4,keep);for(const c of moves)c4Play(c);c4Draw()}
+async function onlC4Move(c){const gid=c4.gid,x=LOBBY[gid];if(!x)return;const s=await db().doc('config/onl-'+gid).get(),moves=[...((s.data()||{}).moves||[]),c];
+  const g2=c4.g.map(r=>r.slice()),who=c4.color,r=c4Drop(g2,c,who);if(r<0)return;const won=c4Line(g2,r,c),full=moves.length>=CW*CR;
+  const st=won||full?'done':'live',res=won?`Gana ${API.name(c4.ids[who-1])} (4 en raya)`:full?'Empate':'';
+  try{await db().doc('config/onl-'+gid).set({moves,at:Date.now()});await lobbySet(gid,{...x,turn:who===1?'b':'w',st,res,at:Date.now()})}catch(e){$('c4Msg').textContent='No se pudo enviar la jugada.'}}
+
+/* ===================== DAMAS (reglas españolas sencillas) ===================== */
+// Peones: avanzan 1 en diagonal y capturan hacia delante. Damas: vuelan (cualquier distancia en diagonal).
+// Capturar es obligatorio y hay que seguir saltando con la misma pieza si se puede.
+let dm=null;
+function dmNew(mode){const b=Array(64).fill(0);for(let i=0;i<64;i++){const r=i>>3,c=i&7;if((r+c)%2===1){if(r<3)b[i]='b';else if(r>4)b[i]='w'}}
+  dm={b,turn:'w',chain:-1,mode,over:'',sel:-1,moves:[],last:null,why:''};dmDraw()}
+const dcol=p=>p&&p.toLowerCase(),dking=p=>p&&p===p.toUpperCase();
+function dmPieceMoves(b,i,capOnly){const p=b[i],me=dcol(p),en=me==='w'?'b':'w',r=i>>3,c=i&7,out=[],fwd=me==='w'?-1:1;
+  for(const[dr,dc]of[[1,1],[1,-1],[-1,1],[-1,-1]]){
+    if(dking(p)){let rr=r+dr,cc=c+dc;while(rr>=0&&rr<8&&cc>=0&&cc<8&&!b[rr*8+cc]){if(!capOnly)out.push({f:i,t:rr*8+cc});rr+=dr;cc+=dc}
+      if(rr>=0&&rr<8&&cc>=0&&cc<8&&dcol(b[rr*8+cc])===en){const cap=rr*8+cc;rr+=dr;cc+=dc;while(rr>=0&&rr<8&&cc>=0&&cc<8&&!b[rr*8+cc]){out.push({f:i,t:rr*8+cc,cap});rr+=dr;cc+=dc}}}
+    else{const rr=r+dr,cc=c+dc;if(rr<0||rr>7||cc<0||cc>7)continue;const to=rr*8+cc;
+      if(!b[to]){if(dr===fwd&&!capOnly)out.push({f:i,t:to})}
+      else if(dcol(b[to])===en&&dr===fwd){const r2=rr+dr,c2=cc+dc;if(r2>=0&&r2<8&&c2>=0&&c2<8&&!b[r2*8+c2])out.push({f:i,t:r2*8+c2,cap:to})}}}
+  return out}
+function dmLegal(s){let all=[];if(s.chain>=0)return dmPieceMoves(s.b,s.chain,true);
+  for(let i=0;i<64;i++)if(dcol(s.b[i])===s.turn)all=all.concat(dmPieceMoves(s.b,i,false));const caps=all.filter(m=>m.cap!=null);return caps.length?caps:all}
+function dmApply(s,m){const b=s.b.slice(),p=b[m.f];b[m.t]=p;b[m.f]=0;let chain=-1,turn=s.turn,promo=false;
+  if(m.cap!=null)b[m.cap]=0;const r=m.t>>3;if(!dking(p)&&((p==='w'&&r===0)||(p==='b'&&r===7))){b[m.t]=p.toUpperCase();promo=true}
+  if(m.cap!=null&&!promo&&dmPieceMoves(b,m.t,true).length)chain=m.t;else turn=s.turn==='w'?'b':'w';
+  return {b,turn,chain}}
+function dmCheckEnd(){if(dmLegal(dm).length)return;dm.over=dm.turn==='w'?'b':'w';dm.why='(el otro no puede mover)'}
+function dmDo(m){Object.assign(dm,dmApply(dm,m),{sel:-1,moves:[],last:m});dmCheckEnd();
+  if(dm.chain>=0){dm.sel=dm.chain;dm.moves=dmLegal(dm)}}
+function dmCpu(){if(dm.over||dm.turn!=='b')return;const L=dmLegal(dm);let best=null,bv=-1e9;
+  const mat=b=>b.reduce((v,p)=>v+(!p?0:(dcol(p)==='b'?1:-1)*(dking(p)?3:1)),0);
+  for(const m of L.sort(()=>Math.random()-.5)){let s={b:dm.b,turn:dm.turn,chain:dm.chain};s=dmApply(s,m);let v=mat(s.b);
+    if(s.turn==='w'){const R=dmLegal(s);let worst=0;for(const q of R){const s2=dmApply(s,q);worst=Math.min(worst,mat(s2.b)-v)}v+=worst}else v+=.5;
+    if(v>bv){bv=v;best=m}}
+  if(best){dmDo(best);dmDraw();if(dm.over)dmEnd();else if(dm.turn==='b')setTimeout(dmCpu,350)}}
+function dmEnd(){if(dm.mode!=='cpu'||!API.me())return;const id=API.me().id,r=REC.damas?.[id]||{w:0,l:0},k=dm.over==='w'?'w':'l';API.save('damas',id,{...r,[k]:(r[k]|0)+1,at:Date.now()})}
+function dmClick(i){if(!dm||dm.over)return;if(dm.mode==='cpu'&&dm.turn==='b')return;if(dm.mode==='online'&&dm.turn!==dm.color)return;
+  const mv=dm.moves.find(m=>m.t===i);
+  if(mv){if(dm.mode==='online'){onlDmMove(mv);return}dmDo(mv);dmDraw();if(dm.over)dmEnd();else if(dm.mode==='cpu'&&dm.turn==='b')setTimeout(dmCpu,400);return}
+  if(dm.chain>=0)return;const L=dmLegal(dm).filter(m=>m.f===i);if(dcol(dm.b[i])===dm.turn&&L.length){dm.sel=i;dm.moves=L}else{dm.sel=-1;dm.moves=[]}dmDraw()}
+function dmName(c){if(dm.ids)return API.name(dm.ids[c==='w'?0:1]);if(c==='w'){const me=API.me();return me?API.name(me.id):'Jugador 1'}return dm.mode==='cpu'?'Rudolf':'Jugador 2'}
+function dmMon(c){if(dm.ids)return API.team(dm.ids[c==='w'?0:1])[0]||(c==='w'?25:133);const me=API.me(),L=me?API.team(me.id):[];return c==='w'?(L[0]||25):(dm.mode==='cpu'?94:(L[1]||133))}
+function dmDraw(){const B=$('dmBoard');if(!B||!dm)return;const flip=dm.mode==='online'&&dm.color==='b',ord=[...Array(64).keys()];if(flip)ord.reverse();const mw=dmMon('w'),mb=dmMon('b');
+  const must=dm.over?[]:[...new Set(dmLegal(dm).map(m=>m.f))];
+  B.innerHTML=ord.map(i=>{const p=dm.b[i],r=i>>3,c=i&7,dark=(r+c)%2,mv=dm.moves.find(m=>m.t===i),last=dm.last&&(dm.last.f===i||dm.last.t===i);
+    return `<button class="cq ${dark?'d':'l'}${dm.sel===i?' sel':''}${last?' last':''}${mv?' dot':''}${must.includes(i)&&dm.sel<0?' can':''}" data-i="${i}" aria-label="${'abcdefgh'[c]}${8-r}">${p?`<span class="dmp ${dcol(p)}${dking(p)?' k':''}"><i style="${sprCss(dcol(p)==='w'?mw:mb)}"></i></span>`:''}</button>`}).join('');
+  const caps=!dm.over&&dmLegal(dm).some(m=>m.cap!=null);
+  $('dmMsg').textContent=dm.over?`Gana ${dmName(dm.over)}${dm.mode==='online'&&dm.over===dm.color?' 🎉':''} ${dm.why}`
+    :dm.mode==='online'?`Online contra ${dmName(dm.color==='w'?'b':'w')} · llevas ${dm.color==='w'?'rojas':'amarillas'} · ${dm.turn===dm.color?'¡Te toca!':'Le toca a '+dmName(dm.turn)}${caps&&dm.turn===dm.color?' · ¡tienes que comer!':''}`
+    :`Turno de ${dmName(dm.turn)} (${dm.turn==='w'?'rojas':'amarillas'})${caps?' · hay que comer':''}${dm.chain>=0?' · sigue saltando':''}`}
+function dmReplay(moves,d){const keep={color:dm.color,ids:dm.ids,gid:dm.gid};dmNew('online');Object.assign(dm,keep);
+  for(const m of moves){const mm=dmLegal(dm).find(q=>q.f===m.f&&q.t===m.t);if(!mm)break;dmDo(mm)}
+  if(dm.turn!==dm.color){dm.sel=-1;dm.moves=[]}if(!dm.over&&d.resign){dm.over=d.resign==='w'?'b':'w';dm.why='(rendición)'}dmDraw()}
+async function onlDmMove(m){const gid=dm.gid,x=LOBBY[gid];if(!x)return;const s=await db().doc('config/onl-'+gid).get(),moves=[...((s.data()||{}).moves||[]),{f:m.f,t:m.t}];
+  const n=dmApply(dm,m),over=!dmLegal(n).length;const st=over?'done':'live',res=over?`Gana ${API.name(dm.ids[dm.color==='w'?0:1])} (damas)`:'';
+  try{await db().doc('config/onl-'+gid).set({moves,at:Date.now()});await lobbySet(gid,{...x,turn:n.turn,st,res,at:Date.now()})}catch(e){$('dmMsg').textContent='No se pudo enviar la jugada.'}}
+
 /* ===================== ONLINE (entre vosotros) ===================== */
 // Índice de partidas: config/online {games:{gid:{g,a,b,st,at,res}}}. Ajedrez: config/onl-<gid> {moves}. Fútbol: config/onlfb-<gid> (estado, lo escribe el anfitrión) y config/onlin-<gid> (botones del invitado).
 let LOBBY={},onlUnsub=[],onlCur=null;
@@ -178,29 +260,35 @@ async function lobbySet(gid,v){const n={...LOBBY};if(v)n[gid]=v;else delete n[gi
   for(const[k,x]of Object.entries(n))if(x.st!=='live'&&x.st!=='invite'&&Date.now()-x.at>7*864e5)delete n[k];// limpia partidas viejas
   await db().doc('config/online').set({games:n});LOBBY=n;renderLobby()}
 function onlStop(){onlUnsub.forEach(f=>f());onlUnsub=[];onlCur=null}
-async function challenge(game){const me=API.me();if(!me||!API.online())return;const to=$('olWho').value;if(!to)return;
+async function challenge(game){const me=API.me();fillWho();if(!me){$('olMsg').textContent='Entra con tu nombre para retar.';return}if(!API.online()){$('olMsg').textContent='Sin conexión con la base de datos.';return}const to=$('olWho').value;if(!to){$('olMsg').textContent='Elige a quién retar.';return}
   if(Object.values(LOBBY).some(x=>x.g===game&&x.st==='invite'&&x.a===me.id&&x.b===to)){$('olMsg').textContent='Ya le has retado a eso.';return}
   const gid=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   try{await lobbySet(gid,{g:game,a:me.id,b:to,st:'invite',at:Date.now()});$('olMsg').textContent=`Reto enviado a ${API.name(to)}. Cuando acepte, empieza la partida.`}catch(x){$('olMsg').textContent='No se pudo enviar el reto.'}}
-function renderLobby(){const me=API.me(),L=$('olList');if(!L)return;if(!me){L.innerHTML='<li class="note">Entra con tu nombre para jugar online.</li>';return}
-  const esc=API.esc,nm=API.name,G={chess:'♞ Ajedrez',futbol:'⚽ Fútbol'};
+function fillWho(){const o=$('olWho');if(!o)return;const me=API.me(),v=o.value,L=API.players().filter(p=>!me||p.id!==me.id);
+  const html=L.map(p=>`<option value="${p.id}">${API.esc(p.name)}</option>`).join('');if(o.dataset.h!==html){o.innerHTML=html;o.dataset.h=html;if(L.some(p=>p.id===v))o.value=v}}
+function renderLobby(){fillWho();const me=API.me(),L=$('olList');if(!L)return;if(!me){L.innerHTML='<li class="note">Entra con tu nombre para jugar online.</li>';return}
+  const esc=API.esc,nm=API.name,G={chess:'♞ Ajedrez',futbol:'⚽ Fútbol',c4:'🔴 4 en raya',damas:'⛀ Damas'};
   const mine=Object.entries(LOBBY).filter(([k,x])=>x.a===me.id||x.b===me.id).sort((x,y)=>y[1].at-x[1].at);
   let todo=0;
   L.innerHTML=mine.length?mine.slice(0,15).map(([k,x])=>{const o=x.a===me.id?x.b:x.a;let act='',st='';
     if(x.st==='invite'){if(x.b===me.id){todo++;st=`<b>${esc(nm(x.a))}</b> te reta`;act=`<button class="small primary" data-ol="acc" data-g="${k}">Aceptar</button><button class="small" data-ol="no" data-g="${k}">No</button>`}
       else{st=`Esperando a ${esc(nm(o))}`;act=`<button class="small" data-ol="no" data-g="${k}">Cancelar</button>`}}
-    else if(x.st==='live'){const myTurn=x.g==='chess'&&x.turn===(x.a===me.id?'w':'b');if(myTurn||x.g==='futbol')todo++;st=`En juego contra ${esc(nm(o))}${x.g==='chess'?(myTurn?' · <b>te toca</b>':' · le toca'):''}`;act=`<button class="small primary" data-ol="open" data-g="${k}">${x.g==='chess'?'Abrir':'Entrar'}</button>`}
-    else{st=x.res?esc(x.res):'Terminada';if(x.g==='chess')act=`<button class="small" data-ol="open" data-g="${k}">Ver</button>`}
+    else if(x.st==='live'){const turnBased=x.g!=='futbol',myTurn=turnBased&&x.turn===(x.a===me.id?'w':'b');if(myTurn||x.g==='futbol')todo++;st=`En juego contra ${esc(nm(o))}${turnBased?(myTurn?' · <b>te toca</b>':' · le toca'):''}`;act=`<button class="small primary" data-ol="open" data-g="${k}">${turnBased?'Abrir':'Entrar'}</button>`}
+    else{st=x.res?esc(x.res):'Terminada';if(x.g!=='futbol')act=`<button class="small" data-ol="open" data-g="${k}">Ver</button>`}
     return `<li><span class="txt">${G[x.g]} · ${st}</span>${act}</li>`}).join(''):'<li class="note">Sin partidas. Reta a alguien arriba.</li>';
   const tb=document.querySelector('#gmTabs [data-g=online]');if(tb)tb.textContent='🌐 Online'+(todo?` (${todo})`:'')}
 async function lobbyClick(e){const b=e.target.closest('[data-ol]');if(!b)return;const gid=b.dataset.g,x=LOBBY[gid];if(!x)return;
   try{if(b.dataset.ol==='no')await lobbySet(gid,null);
-  else if(b.dataset.ol==='acc'){if(x.g==='chess')await db().doc('config/onl-'+gid).set({moves:[],at:Date.now()});await lobbySet(gid,{...x,st:'live',turn:'w',at:Date.now()});openGame(gid)}
+  else if(b.dataset.ol==='acc'){if(x.g!=='futbol')await db().doc('config/onl-'+gid).set({moves:[],at:Date.now()});await lobbySet(gid,{...x,st:'live',turn:'w',at:Date.now()});openGame(gid)}
   else if(b.dataset.ol==='open')openGame(gid)}catch(err){$('olMsg').textContent='Error de conexión.'}}
 function goTab(g){document.querySelector(`#gmTabs [data-g=${g}]`)?.click()}
 function openGame(gid){const x=LOBBY[gid],me=API.me();if(!x||!me)return;onlStop();onlCur=gid;
   if(x.g==='chess'){goTab('chess');chNew('online');Object.assign(ch,{color:x.a===me.id?'w':'b',oname:API.name(x.a===me.id?x.b:x.a),gid});
     onlUnsub.push(db().doc('config/onl-'+gid).onSnapshot(s=>{if(onlCur!==gid||!ch||ch.mode!=='online')return;const d=s.data()||{};chReplay(d.moves||[],d);}))}
+  else if(x.g==='c4'){goTab('c4');c4New('online');Object.assign(c4,{color:x.a===me.id?1:2,ids:[x.a,x.b],gid});
+    onlUnsub.push(db().doc('config/onl-'+gid).onSnapshot(s=>{if(onlCur!==gid||!c4||c4.mode!=='online')return;c4Replay((s.data()||{}).moves||[])}))}
+  else if(x.g==='damas'){goTab('damas');dmNew('online');Object.assign(dm,{color:x.a===me.id?'w':'b',ids:[x.a,x.b],gid});
+    onlUnsub.push(db().doc('config/onl-'+gid).onSnapshot(s=>{if(onlCur!==gid||!dm||dm.mode!=='online')return;dmReplay((s.data()||{}).moves||[],s.data()||{})}))}
   else{goTab('futbol');fbOnline(gid,x)}}
 function chReplay(moves,d){const keep={color:ch.color,oname:ch.oname,gid:ch.gid};chNew('online');Object.assign(ch,keep);ch.replaying=true;
   for(const m of moves){const L=legal(ch),mm=L.find(q=>q.f===m.f&&q.t===m.t);if(!mm)break;doMove(mm)}ch.replaying=false;
@@ -239,6 +327,8 @@ function rank(){const P=API.players(),esc=API.esc,when=API.when;
     return list.length?list.map(p=>`<li><b>${esc(p.name)}</b> · ${fmt(R[p.id])} <span class="note">${when(R[p.id].at)}</span></li>`).join(''):'<li class="note" style="list-style:none;margin-left:-22px">Nadie ha jugado aún.</li>'};
   if($('snRank'))$('snRank').innerHTML=L('snake',r=>r.s,r=>`${r.s} pts`);
   if($('chRank'))$('chRank').innerHTML=L('chess',r=>(r.w|0)*3+(r.d|0),r=>`${r.w|0}V · ${r.d|0}E · ${r.l|0}D`);
+  if($('c4Rank'))$('c4Rank').innerHTML=L('c4',r=>(r.w|0)*3+(r.d|0),r=>`${r.w|0}V · ${r.d|0}E · ${r.l|0}D`);
+  if($('dmRank'))$('dmRank').innerHTML=L('damas',r=>r.w|0,r=>`${r.w|0}V · ${r.l|0}D`);
   if($('fbRank'))$('fbRank').innerHTML=L('futbol',r=>(r.w|0)*3+(r.d|0),r=>`${r.w|0}V · ${r.d|0}E · ${r.l|0}D · ${r.gf|0} goles`)}
 function pauseAll(){if(sn&&sn.run){sn.run=false;sn.paused=true}if(fb&&fb.run&&!fb.gid){fb.run=false;fb.paused=true}}
 function resume(g){if(g==='snake'&&sn&&sn.paused){sn.paused=false;sn.run=true;sn.t=performance.now();requestAnimationFrame(snLoop)}
@@ -259,9 +349,14 @@ function init(api){API=api;
   document.querySelectorAll('#fbPad [data-t]').forEach(b=>{const k=b.dataset.t,on=e=>{keys[k]=true;e.preventDefault()},off=()=>keys[k]=false;
     b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off)});
   $('chResign').addEventListener('click',chResign);
+  $('c4Board').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)c4Click(+b.dataset.c)});
+  $('c4Cpu').addEventListener('click',()=>{onlStop();c4New('cpu')});$('c42p').addEventListener('click',()=>{onlStop();c4New('2p')});$('olC4').addEventListener('click',()=>challenge('c4'));
+  $('dmBoard').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)dmClick(+b.dataset.i)});
+  $('dmCpu').addEventListener('click',()=>{onlStop();dmNew('cpu')});$('dm2p').addEventListener('click',()=>{onlStop();dmNew('2p')});$('olDm').addEventListener('click',()=>challenge('damas'));
   $('olChess').addEventListener('click',()=>challenge('chess'));$('olFb').addEventListener('click',()=>challenge('futbol'));$('olList').addEventListener('click',lobbyClick);
   $('chCpu').addEventListener('click',onlStop);$('ch2p').addEventListener('click',onlStop);$('fbCpu').addEventListener('click',()=>{onlStop();$('fbMsgOl').textContent=''});$('fb2p').addEventListener('click',()=>{onlStop();$('fbMsgOl').textContent=''});
-  chNew('cpu');snDraw();fbDraw();rank();renderLobby()}
-window.BB2Games={setLobby(v){LOBBY=v||{};renderLobby();if(ch&&ch.mode==='online'&&!LOBBY[ch.gid])onlStop()},meChanged(){renderLobby();const me=API.me();const o=$('olWho');if(o)o.innerHTML=API.players().filter(p=>!me||p.id!==me.id).map(p=>`<option value="${p.id}">${API.esc(p.name)}</option>`).join('')},init,setRecords(r){REC=r||{};rank()},pauseAll,resume,rank};
+  chNew('cpu');c4New('cpu');dmNew('cpu');snDraw();fbDraw();rank();renderLobby()}
+window.BB2Games={setLobby(v){LOBBY=v||{};renderLobby();if(ch&&ch.mode==='online'&&!LOBBY[ch.gid])onlStop()},meChanged(){renderLobby();if(c4)c4Draw();if(dm)dmDraw()},init,setRecords(r){REC=r||{};rank()},pauseAll,resume,rank};
 if(window.BB2GamesAPI)init(window.BB2GamesAPI);
+setInterval(()=>{if(shown())fillWho()},1500);
 })();

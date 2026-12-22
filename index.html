@@ -168,6 +168,15 @@ button.rainbow:disabled{background:#2a3863;animation:none}
 .okrev{opacity:.55}
 .sdbattle{margin-bottom:20px}.sdb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
 .rpwarn{margin-top:6px;font-size:13px;color:#f5c26b}
+.c4board{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;width:min(92vw,490px);padding:10px;background:#1f4fb5;border-radius:14px;border:4px solid #163a86}
+.c4c{all:unset;aspect-ratio:1;border-radius:50%;background:#0b1226;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 3px 6px rgba(0,0,0,.6)}
+.c4c:hover{background:#13204a}.c4c:focus-visible{outline:3px solid #ffcb05}
+.c4t{width:92%;height:92%;border-radius:50%;position:relative;display:block;overflow:hidden}.c4t.p1{background:#e8392b}.c4t.p2{background:#ffcb05}
+.c4t i{position:absolute;inset:-12%;display:block}.c4t.win{box-shadow:0 0 0 4px #fff,0 0 18px #fff}.c4t.drop{animation:c4drop .35s ease-in}
+@keyframes c4drop{from{transform:translateY(-300%)}to{transform:none}}@media (prefers-reduced-motion:reduce){.c4t.drop{animation:none}}
+.dmp{width:82%;height:82%;border-radius:50%;position:relative;display:block;box-shadow:0 3px 0 rgba(0,0,0,.45)}.dmp.w{background:#e8392b}.dmp.b{background:#ffcb05}
+.dmp i{position:absolute;inset:-10%;display:block}.dmp.k::after{content:"👑";position:absolute;top:-22%;left:50%;transform:translateX(-50%);font-size:min(4vw,20px)}
+.cq.can{box-shadow:inset 0 0 0 3px #2bd47a}
 .gm-tabs{flex-wrap:wrap;margin-bottom:20px}
 .chboard{display:grid;grid-template-columns:repeat(8,1fr);width:min(88vw,480px);aspect-ratio:1;border:4px solid #2a3a6a;border-radius:8px;overflow:hidden}
 .cq{all:unset;display:flex;align-items:center;justify-content:center;font-size:min(8.5vw,46px);line-height:1;cursor:pointer;position:relative}
@@ -685,6 +694,8 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
         <button type="button" data-g="online" aria-pressed="false">🌐 Online</button>
         <button type="button" data-g="nevada" aria-pressed="true">🎁 Nevada de regalos</button>
         <button type="button" data-g="chess" aria-pressed="false">♞ Ajedrez</button>
+        <button type="button" data-g="c4" aria-pressed="false">🔴 4 en raya</button>
+        <button type="button" data-g="damas" aria-pressed="false">⛀ Damas</button>
         <button type="button" data-g="snake" aria-pressed="false">🐍 Serpiente</button>
         <button type="button" data-g="futbol" aria-pressed="false">⚽ Fútbol de cabezas</button>
       </div>
@@ -693,7 +704,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
         <p class="note" style="margin:8px 0 16px;max-width:70ch">Reta a un amigo y jugad cada uno desde su ordenador o móvil. En el ajedrez cada uno mueve cuando le toca (podéis dejarlo a medias y seguir otro día). En el fútbol tenéis que estar los dos a la vez; puede ir con algo de retraso. El que reta lleva blancas en el ajedrez y es el rojo en el fútbol.</p>
         <div class="card" style="max-width:640px">
           <div class="row" style="align-items:end"><div style="flex:1 1 160px"><label class="f" for="olWho">Retar a</label><select id="olWho"></select></div>
-            <button class="primary" id="olChess">♞ Ajedrez</button><button class="primary" id="olFb">⚽ Fútbol</button></div>
+            <button class="primary" id="olChess">♞ Ajedrez</button><button class="primary" id="olC4">🔴 4 en raya</button><button class="primary" id="olDm">⛀ Damas</button><button class="primary" id="olFb">⚽ Fútbol</button></div>
           <div class="msg" id="olMsg"></div>
           <h3 style="margin-top:16px">Tus partidas</h3><ul class="log" id="olList"></ul>
         </div>
@@ -725,6 +736,28 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
         </div>
       </div>
 
+      <div class="gm-sec hidden" id="gs-c4">
+        <h3>4 en raya Pokémon</h3>
+        <p class="note" style="margin:8px 0 16px;max-width:70ch">Toca una columna para soltar tu ficha (con el primer Pokémon de tu equipo). Gana quien junte 4 seguidas en horizontal, vertical o diagonal. Contra Rudolf, a 2 jugadores aquí, o contra un amigo en 🌐 Online.</p>
+        <div class="gm-wrap">
+          <div><div class="c4board" id="c4Board"></div><p class="msg" id="c4Msg" style="margin-top:8px"></p></div>
+          <div class="stack-c gm-side">
+            <div class="card"><div class="row"><button class="primary" id="c4Cpu">Nueva vs Rudolf</button><button class="small" id="c42p">2 jugadores aquí</button></div></div>
+            <div class="card"><h3>Contra Rudolf</h3><ol class="gm-rank" id="c4Rank"></ol></div>
+          </div>
+        </div>
+      </div>
+      <div class="gm-sec hidden" id="gs-damas">
+        <h3>Damas Pokémon</h3>
+        <p class="note" style="margin:8px 0 16px;max-width:70ch">Las fichas llevan el primer Pokémon del equipo de cada uno. Se mueve en diagonal hacia delante; comer es obligatorio y, si puedes seguir comiendo con la misma ficha, sigues. Al llegar al final la ficha se corona 👑 y vuela en diagonal por todo el tablero. Gana quien deja al otro sin movimientos. Las casillas con borde verde son las fichas que puedes mover.</p>
+        <div class="gm-wrap">
+          <div><div class="chboard" id="dmBoard"></div><p class="msg" id="dmMsg" style="margin-top:8px"></p></div>
+          <div class="stack-c gm-side">
+            <div class="card"><div class="row"><button class="primary" id="dmCpu">Nueva vs Rudolf</button><button class="small" id="dm2p">2 jugadores aquí</button></div></div>
+            <div class="card"><h3>Contra Rudolf</h3><ol class="gm-rank" id="dmRank"></ol></div>
+          </div>
+        </div>
+      </div>
       <div class="gm-sec hidden" id="gs-snake">
         <h3>Serpiente (Ekans)</h3>
         <p class="note" style="margin:8px 0 16px;max-width:70ch">Come Poké Balls para crecer, sin chocar con las paredes ni contigo. Cada vez va más rápida. Flechas o WASD para girar (en el móvil, desliza o usa los botones).</p>
@@ -1763,7 +1796,7 @@ window.LOCKE={admin:{PLAYERS,GYM,calc,rules,rewards,sgn,hash,shuffle,drawSlot,pa
 }
 </script>
 <script src="sav.js?v=20261222g"></script>
-<script src="games.js?v=20261222b"></script>
+<script src="games.js?v=20261222d"></script>
 <script src="sav-core.js?v=20261222g"></script>
 <script src="sav-edit.js?v=20261222g"></script>
 <script src="types.js?v=20261222c"></script>
