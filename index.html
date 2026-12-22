@@ -166,6 +166,8 @@ button.rainbow:disabled{background:#2a3863;animation:none}
 .chg{margin:6px 0 4px}.chg>div{margin:3px 0}
 .sev3{border-left:4px solid #e53935!important}.sev2{border-left:4px solid #f5a623!important}.sev1{border-left:4px solid #4a6a8a!important}
 .okrev{opacity:.55}
+.sdbattle{margin-bottom:20px}.sdb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.rpwarn{margin-top:6px;font-size:13px;color:#f5c26b}
 .privtag{display:inline-block;font-size:12px;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-bottom:6px}
 .moves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 12px;padding:0;list-style:none}
 .moves li{background:#0e1630;border-radius:8px;padding:6px 10px;font-size:14px}
@@ -395,6 +397,27 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
     <div class="wrap">
       <h2>Combates tras cada gimnasio</h2>
       <p class="note" style="margin:8px 0 20px;max-width:70ch">Al terminar cada gimnasio se sortea un orden aleatorio de los cuatro y dos enfrentamientos al azar. El sorteo es único: solo Òscar puede repetirlo. Marca al ganador de cada combate y suma su punto automáticamente.</p>
+      <div class="card sdbattle" id="sdBattle">
+        <h3>⚔️ Combatir en Showdown</h3>
+        <div class="sdb-grid">
+          <div>
+            <p class="note" style="margin:0 0 8px"><b>1.</b> Tu usuario de Showdown (así la web sabe quién eres en las repeticiones):</p>
+            <div class="row"><input id="sdName" maxlength="18" placeholder="Tu nombre en Showdown" autocomplete="off" style="flex:1"><button class="small" id="sdNameSave">Guardar</button></div>
+            <p class="note" id="sdNames" style="margin:6px 0 0"></p>
+          </div>
+          <div>
+            <p class="note" style="margin:0 0 8px"><b>2.</b> Copia tu equipo, abre Showdown, pégalo en el Teambuilder (<i>New Team → Import from text</i>) y reta a tu rival en <b>[Gen 9] Custom Game</b>. Al acabar, pulsa <i>Upload and share replay</i>.</p>
+            <div class="row"><button class="primary" id="sdGo">Copiar mi equipo y abrir Showdown</button></div>
+            <div class="msg" id="sdGoMsg"></div>
+          </div>
+          <div>
+            <p class="note" style="margin:0 0 8px"><b>3.</b> Pega aquí el enlace de la repetición: se apunta el ganador solo (y cuenta para el combate sorteado si os tocaba).</p>
+            <div class="row"><input id="rpUrl" placeholder="https://replay.pokemonshowdown.com/…" autocomplete="off" style="flex:1"><button class="ice" id="rpGo">Registrar</button></div>
+            <div class="msg" id="rpMsg" role="status"></div>
+            <div id="rpFix"></div>
+          </div>
+        </div>
+      </div>
       <div class="draws" id="draws"></div>
     </div>
   </section>
@@ -793,7 +816,7 @@ $('hWho').innerHTML='<option value="">Todos los entrenadores</option>'+PLAYERS.m
 let hlog=new Map(),logOk=null;const srcReady=new Set();const logBusy=new Set();
 const HN=id=>`<b>${esc(P(id)?.name||id)}</b>`;
 function histText(t,d){const N=HN;
-  if(t==='pvp')return `${N(d.winner)} gana a ${N(d.loser)}${d.gymDraw?` · sorteo del gimnasio ${d.gymDraw|0}`:''}`;
+  if(t==='pvp')return `${N(d.winner)} gana a ${N(d.loser)}${d.gymDraw?` · sorteo del gimnasio ${d.gymDraw|0}`:''}${d.rp&&/^[a-z0-9-]+$/.test(d.rp.id||'')?` · <a href="https://replay.pokemonshowdown.com/${d.rp.id}" target="_blank" rel="noopener">repetición ↗</a>`:''}`;
   if(t==='gym')return `${N(d.player)} · Gimnasio ${d.gym|0} · ${esc(GYM[d.result]?.l||d.result)} (${sgn(GYM[d.result]?.pts||0)})`;
   if(t==='spin'&&d.grant)return `${N(d.who)} recibe del admin un uso: <b>${esc(d.reward)}</b>`;
   if(t==='spin')return `${N(d.who)} gira la ruleta y le toca <b>${esc(d.reward)}</b>${d.reason?` · ${esc(d.reason)}`:''}`;
@@ -846,16 +869,18 @@ function chDiff(P,N){const out=[],add=(sev,txt,priv)=>out.push({sev,txt,priv:pri
   return out}
 function renderCheats(){const by=chChain(),items=[];
   for(const a of by.values())a.forEach((x,i)=>{const ch=chDiff(i?a[i-1].d:null,x.d);if(ch.length)items.push({...x,ch,sev:Math.max(...ch.map(c=>c.sev))})});
+  for(const e of events)if(e.type==='pvp'&&e.rp&&Array.isArray(e.rp.warn)&&e.rp.warn.length)
+    items.push({id:'rp-'+e._id,at:e.at,rp:e.rp,d:{o:e.winner,o2:e.loser},sev:2,ch:e.rp.warn.map(t=>({sev:2,txt:t,priv:''}))});
   const bad=items.filter(x=>x.sev>=2&&!chRev[x.id]).length;$('chBadge').textContent=bad;$('chBadge').classList.toggle('hidden',!bad);
   if(!$('v-trampas').classList.contains('on'))return;
   const ws=$('chWho');if(!ws.options.length){ws.innerHTML='<option value="">Todos</option>'+PLAYERS.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}
   const min=+$('chShow').value,who=ws.value;
-  const L=items.filter(x=>x.sev>=min&&(!who||x.d.o===who)).sort((a,b)=>b.at-a.at);
+  const L=items.filter(x=>x.sev>=min&&(!who||x.d.o===who||x.d.o2===who)).sort((a,b)=>b.at-a.at);
   $('chCount').textContent=`${L.length} aviso${L.length===1?'':'s'}`;
   $('chPerm').textContent=logOk===false?'⚠️ No se puede leer el historial permanente: revisa las reglas de Firestore.':chFail?'⚠️ No se han podido guardar algunos avisos. Recarga la página.':'';
   const ICON={3:'🚨',2:'⚠️',1:'ℹ️'};
-  $('cheats').innerHTML=L.length?L.map(x=>{const see=me&&(me.admin||me.id===x.d.o),mon=mons.find(m=>m._id===x.d.m),name=esc(x.d.nick||x.d.spn||mon?.formName||'Pokémon'),rev=chRev[x.id];
-    return `<li class="sev${x.sev}${rev?' okrev':''}"><span class="tag">${ICON[x.sev]} ${x.sev===3?'Sospechoso':x.sev===2?'Revisar':'Normal'}</span><span class="txt">${HN(x.d.o)} · <b>${name}</b>${x.d.nick&&x.d.spn?` (${esc(x.d.spn)})`:''}${mon?'':' <span class="gone">ya no está en la caja</span>'}${rev?` <span class="gone">revisado por ${esc(P(rev)?.name||rev)}</span>`:''}
+  $('cheats').innerHTML=L.length?L.map(x=>{const see=me&&(me.admin||me.id===x.d.o),mon=x.rp?true:mons.find(m=>m._id===x.d.m),name=x.rp?`Combate en Showdown: ${esc(P(x.d.o)?.name)} vs ${esc(P(x.d.o2)?.name)} · <a href="${esc(x.rp.url)}" target="_blank" rel="noopener">repetición ↗</a>`:esc(x.d.nick||x.d.spn||mon?.formName||'Pokémon'),rev=chRev[x.id];
+    return `<li class="sev${x.sev}${rev?' okrev':''}"><span class="tag">${ICON[x.sev]} ${x.sev===3?'Sospechoso':x.sev===2?'Revisar':'Normal'}</span><span class="txt">${x.rp?'':HN(x.d.o)+' · '}<b>${name}</b>${x.d.nick&&x.d.spn?` (${esc(x.d.spn)})`:''}${mon?'':' <span class="gone">ya no está en la caja</span>'}${rev?` <span class="gone">revisado por ${esc(P(rev)?.name||rev)}</span>`:''}
       <div class="chg">${x.ch.map(c=>`<div>${ICON[c.sev]} ${esc(c.txt)}${c.priv&&see?` <span class="note">(${esc(c.priv)})</span>`:''}</div>`).join('')}</div>
       ${me&&me.admin&&x.sev>=2?`<button class="small" data-rev="${esc(x.id)}">${rev?'Quitar revisado':'Marcar revisado'}</button>`:''}</span><time>${when(x.at)}</time></li>`}).join('')
     :`<li class="note">${logOk===false?'':'Nada sospechoso por ahora. 🎄'}</li>`}
@@ -1037,7 +1062,7 @@ function renderDraws(){
     if(!d)body=`<p class="note">Sin sortear.</p>${me?`<button class="primary" data-draw="${g}">Sortear</button>`:''}`;
     else{body=`<div class="note">Orden</div><div class="order">${d.order.map((id,k)=>`<span><b>${k+1}.</b>${pchip(id)}</span>`).join('')}</div>`+
       d.matches.map((m,k)=>{const ev=events.find(e=>e.type==='pvp'&&e.gymDraw===g&&e.match===k);
-        return `<div class="match"><div class="note">Combate ${k+1}</div><div class="vs">${[0,1].map(x=>`<button data-win="${g}|${k}|${x}" class="${ev&&ev.winner===m[x]?'win':''}" ${ev?'disabled':''}>${esc(P(m[x])?.name)}</button>`).join('<i>VS</i>')}</div>${ev?`<div class="note" style="margin-top:6px">Gana ${esc(P(ev.winner)?.name)} (+1)</div>`:''}</div>`}).join('')+
+        return `<div class="match"><div class="note">Combate ${k+1}</div><div class="vs">${[0,1].map(x=>`<button data-win="${g}|${k}|${x}" class="${ev&&ev.winner===m[x]?'win':''}" ${ev?'disabled':''}>${esc(P(m[x])?.name)}</button>`).join('<i>VS</i>')}</div>${ev?`<div class="note" style="margin-top:6px">Gana ${esc(P(ev.winner)?.name)} (+1)${ev.rp?` · <a href="${esc(ev.rp.url)}" target="_blank" rel="noopener">ver repetición ↗</a>`:''}</div>`:''}</div>`}).join('')+
       (me?.admin?`<button class="small" data-draw="${g}">Repetir sorteo</button>`:'')}
     return `<div class="card draw"><h3><svg width="24" height="24" style="color:var(--red)"><use href="#pb"/></svg>Gimnasio ${g}</h3>${body}</div>`}).join('');
 }
@@ -1052,6 +1077,79 @@ $('draws').addEventListener('click',async e=>{const b=e.target.closest('button')
     if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='¿Ganó '+P(m[x]).name+'?';return}
     const at=Date.now();try{await db.doc('events/'+at+'-'+me.id).set({type:'pvp',winner:m[x],loser:m[1-x],gymDraw:g,match:k,by:me.id,at})}catch(y){b.textContent='Error'}}
 });
+
+/* ---------- Showdown ---------- */
+const toID=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const sdOwner=name=>{const k=toID(name);return k?PLAYERS.find(p=>toID(stats[p.id]?.sdName)===k)?.id:null};
+function renderSdBattle(){if(!me)return;
+  if(document.activeElement!==$('sdName'))$('sdName').value=stats[me.id]?.sdName||'';
+  $('sdNames').innerHTML=PLAYERS.map(p=>`${esc(p.name)}: ${stats[p.id]?.sdName?'<b>'+esc(stats[p.id].sdName)+'</b>':'<i>sin vincular</i>'}`).join(' · ')}
+async function saveSdName(id,name){const s={...stats[id],sdName:String(name).trim().slice(0,18)};await db.doc('players/'+id).set(s);stats[id]=s;renderSdBattle()}
+$('sdNameSave').addEventListener('click',async()=>{if(!me||!online)return;const v=$('sdName').value.trim(),other=v&&sdOwner(v);
+  if(other&&other!==me.id){$('sdNames').textContent=`Ese nombre ya lo tiene ${P(other).name}.`;return}
+  try{await saveSdName(me.id,v)}catch(x){$('sdNames').textContent='No se pudo guardar.'}});
+$('sdGo').addEventListener('click',async()=>{if(!me)return;const msg=$('sdGoMsg');
+  const all=ownMons(me.id).filter(m=>m.sd?.text),team=(all.some(m=>m.team)?all.filter(m=>m.team):all).slice(0,6);
+  window.open('https://play.pokemonshowdown.com/teambuilder','_blank','noopener');
+  if(!team.length){msg.textContent='No tienes Pokémon con datos de Showdown en tu caja (conecta tu partida o pégalos en Cajas). Se ha abierto Showdown igualmente.';return}
+  const txt=team.map(m=>m.sd.text.trim()).join('\n\n');
+  try{await navigator.clipboard.writeText(txt);msg.textContent=`Copiado tu equipo (${team.map(m=>m.nick||m.formName).join(', ')}). En Showdown: New Team → Import from text → pega.`}
+  catch(x){msg.textContent='No se pudo copiar solo: cópialo desde Cajas → Exportar a Showdown.'}});
+
+// lee una repetición: jugadores, ganador y Pokémon (especie y nivel) de cada lado
+function parseReplay(j){const log=String(j.log||''),side={p1:{name:'',mons:new Map()},p2:{name:'',mons:new Map()}};let win='';
+  for(const l of log.split('\n')){const f=l.split('|');
+    if(f[1]==='player'&&side[f[2]]&&f[3])side[f[2]].name=f[3];
+    else if(f[1]==='win')win=f[2]||'';
+    else if((f[1]==='poke'&&side[f[2]])||((f[1]==='switch'||f[1]==='drag'||f[1]==='replace')&&/^p[12]a?:/.test(f[2]||''))){
+      const sd=side[f[2].slice(0,2)],det=(f[1]==='poke'?f[3]:f[3])||'',parts=det.split(', '),sp=parts[0].replace(/-\*$/,''),lv=+((parts.find(x=>/^L\d+$/.test(x))||'L100').slice(1));
+      const k=toID(sp);if(!sd.mons.has(k)||sd.mons.get(k).lv<lv)sd.mons.set(k,{sp,lv})}}
+  if(!side.p1.name&&j.players)side.p1.name=j.players[0]||'';if(!side.p2.name&&j.players)side.p2.name=j.players[1]||'';
+  return {side,win,format:j.format||j.formatid||''}}
+function replayWarnings(pid,mons){const out=[],box=ownMons(pid);if(!box.length)return [`${P(pid).name} no tiene Pokémon en su caja de la web: no se puede comprobar su equipo.`];
+  for(const {sp,lv} of mons.values()){const f=findSpecies(sp);if(!f){out.push(`${sp}: no reconozco la especie`);continue}
+    const have=box.filter(m=>(+m.species)===f.num);
+    if(!have.length)out.push(`${P(pid).name} usó ${sp}, que no está en su caja`);
+    else{const max=Math.max(...have.map(m=>m.level|0));if(max&&lv>max)out.push(`${P(pid).name} usó ${sp} a nivel ${lv}, pero en su caja está a nivel ${max}`)}}
+  return out}
+const replayId=u=>{const m=String(u).trim().match(/(?:replay\.pokemonshowdown\.com\/)?([a-z0-9]+-\d+(?:-[a-z0-9]+)?)(?:\.json|\.log)?(?:[?#].*)?$/i);return m?m[1].toLowerCase():''};
+let rpPending=null;
+async function registerReplay(){const msg=$('rpMsg');if(!me)return;if(!online){msg.textContent='Sin conexión.';return}
+  const id=replayId($('rpUrl').value);if(!id){msg.textContent='Pega el enlace de la repetición (replay.pokemonshowdown.com/…).';return}
+  if(events.some(e=>e.rp&&e.rp.id===id)){msg.textContent='Esa repetición ya está registrada.';return}
+  msg.textContent='Leyendo la repetición…';$('rpFix').innerHTML='';
+  let j;try{await loadMD();const r=await fetch(`https://replay.pokemonshowdown.com/${id}.json`);if(!r.ok)throw new Error(r.status);j=await r.json()}
+  catch(x){msg.textContent='No he podido leer la repetición. Comprueba que la subiste («Upload and share replay») y que el enlace está bien.';return}
+  const R=parseReplay(j);if(!R.win){msg.textContent='Esa repetición no tiene ganador (¿combate sin terminar?).';return}
+  rpPending={id,R};finishReplay()}
+async function finishReplay(){const msg=$('rpMsg'),{id,R}=rpPending;
+  const who={p1:sdOwner(R.side.p1.name),p2:sdOwner(R.side.p2.name)};
+  const miss=['p1','p2'].filter(k=>!who[k]);
+  if(miss.length){msg.textContent='No sé quién es en la web:';
+    $('rpFix').innerHTML=miss.map(k=>`<div class="row" style="margin-top:6px"><span><b>${esc(R.side[k].name)}</b> es</span><select data-fix="${k}">${PLAYERS.filter(p=>!stats[p.id]?.sdName).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></div>`).join('')+'<button class="small" id="rpFixGo" style="margin-top:8px">Vincular y registrar</button>';
+    if(!$('rpFix').querySelector('option')){msg.textContent=`${miss.map(k=>R.side[k].name).join(' y ')} no coincide con ningún jugador. Revisad los usuarios de Showdown guardados.`;$('rpFix').innerHTML=''}
+    return}
+  if(who.p1===who.p2){msg.textContent='Los dos jugadores de la repetición son la misma persona.';return}
+  const wk=toID(R.win)===toID(R.side.p1.name)?'p1':toID(R.win)===toID(R.side.p2.name)?'p2':'';if(!wk){msg.textContent='No sé quién ganó.';return}
+  const winner=who[wk],loser=who[wk==='p1'?'p2':'p1'];
+  if(!me.admin&&winner!==me.id&&loser!==me.id){msg.textContent='Solo puedes registrar combates en los que hayas participado.';return}
+  // ¿os tocaba un combate sorteado?
+  let gymDraw=null,match=null;
+  for(let g=1;g<=8&&gymDraw==null;g++){const d=draws['gym-'+g];if(!d)continue;
+    d.matches.forEach((m,k)=>{if(gymDraw==null&&m.includes(winner)&&m.includes(loser)&&!events.some(e=>e.type==='pvp'&&e.gymDraw===g&&e.match===k)){gymDraw=g;match=k}})}
+  const warn=[...replayWarnings(who.p1,R.side.p1.mons),...replayWarnings(who.p2,R.side.p2.mons)].slice(0,12);
+  const at=Date.now(),ev={type:'pvp',winner,loser,by:me.id,at,rp:{id,url:'https://replay.pokemonshowdown.com/'+id,format:String(R.format).slice(0,60),warn}};
+  if(gymDraw!=null){ev.gymDraw=gymDraw;ev.match=match}
+  try{await db.doc('events/'+at+'-'+me.id).set(ev);upsert(events,{...ev,_id:at+'-'+me.id});rpPending=null;$('rpUrl').value='';
+    msg.innerHTML=`Registrado: gana <b>${esc(P(winner).name)}</b> a ${esc(P(loser).name)}${gymDraw!=null?` (combate ${match+1} del gimnasio ${gymDraw})`:''} ✓`+(warn.length?`<div class="rpwarn">⚠️ ${warn.map(esc).join('<br>⚠️ ')}<br>Queda anotado en Trampas.</div>`:'');
+    renderBoard();renderDraws();renderHist();renderCheats()}
+  catch(x){msg.textContent='No se pudo guardar.'}}
+$('rpGo').addEventListener('click',registerReplay);
+$('rpUrl').addEventListener('keydown',e=>{if(e.key==='Enter')registerReplay()});
+$('rpFix').addEventListener('click',async e=>{if(e.target.id!=='rpFixGo'||!rpPending)return;
+  const sel=[...$('rpFix').querySelectorAll('select')],ids=sel.map(s=>s.value);if(new Set(ids).size<ids.length){$('rpMsg').textContent='Elige personas distintas.';return}
+  try{for(const s of sel)await saveSdName(s.value,rpPending.R.side[s.dataset.fix].name)}catch(x){$('rpMsg').textContent='No se pudo guardar.';return}
+  $('rpFix').innerHTML='';finishReplay()});
 
 /* ---------- generador ---------- */
 let randoms=[];const busy={};
@@ -1442,7 +1540,7 @@ function showSpin(){const s=lastSpin;if(!s)return;const m=ownMons(s.giver).find(
     catch(x){msg.textContent='No se pudo pasar.'}});
 }
 
-function renderAll(){renderBoxes();renderTrades();renderGen();renderBoard();renderDraws();renderOdds();renderRules();renderLog();drawWheel();if(me){loadCnt();if(me.admin)renderPw()}}
+function renderAll(){renderSdBattle();renderBoxes();renderTrades();renderGen();renderBoard();renderDraws();renderOdds();renderRules();renderLog();drawWheel();if(me){loadCnt();if(me.admin)renderPw()}}
 
 /* ---------- db ---------- */
 // Fuera de Claude: usa Firebase Firestore con la configuración de firebase-config.js
@@ -1456,7 +1554,7 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
   db=window.claude?.use?await window.claude.use('db').catch(()=>null):await fbInit();
   if(!db){clearTimeout(timer);$('status').textContent='Sin conexión con la base de datos: los cambios no se guardarán.';loginMode();return}
   let first=true;
-  db.collection('players').onSnapshot(snap=>{
+  db.collection('players').onSnapshot(snap=>{setTimeout(renderSdBattle);
     snap.docs.forEach(d=>{const v=d.data(),id=v.id||d.id;if(P(id))stats[id]={deaths:0,caught:0,team:'',...v}});
     if(first){first=false;online=true;clearTimeout(timer);$('status').textContent='Datos del grupo en directo.';tryRemember()}
     loginMode();renderBoard();if(me){if(!$('cntMsg').textContent)loadCnt();if(me.admin)renderPw()}
