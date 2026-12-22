@@ -168,9 +168,14 @@ button.rainbow:disabled{background:#2a3863;animation:none}
 .okrev{opacity:.55}
 .sdbattle{margin-bottom:20px}.sdb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
 .rpwarn{margin-top:6px;font-size:13px;color:#f5c26b}
-.chatlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto}
-.chatlist li{max-width:80%;padding:8px 12px;border-radius:14px;background:#1c2748;align-self:flex-start;overflow-wrap:anywhere}
-.chatlist li.me{align-self:flex-end;background:#c0392b}.chatlist time{display:block;font-size:11px;opacity:.6;margin-top:2px}
+.gm-wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.gm-board{position:relative;flex:0 1 300px;max-width:300px;width:100%}
+.gm-board canvas{width:100%;height:auto;display:block;background:#0b1226;border:3px solid #2a3a6a;border-radius:10px}
+.gm-over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#0b1226d9;border-radius:10px;text-align:center;padding:16px}
+.gm-side{flex:1 1 220px;max-width:340px}.gm-stats{display:flex;gap:16px;margin-top:10px}.gm-stats b{display:block;font-family:"Pixelify Sans";font-size:24px}
+.gm-rank{margin:0;padding-left:22px}.gm-rank li{padding:3px 0}
+.gm-pad{display:none;gap:8px;margin-top:14px;max-width:300px}.gm-pad button{flex:1;min-height:56px;font-size:22px}
+@media (hover:none){.gm-pad{display:flex}}
 .privtag{display:inline-block;font-size:12px;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-bottom:6px}
 .moves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 12px;padding:0;list-style:none}
 .moves li{background:#0e1630;border-radius:8px;padding:6px 10px;font-size:14px}
@@ -301,8 +306,8 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
       <a href="#intercambios">Intercambios</a>
       <a href="#normas">Normas</a>
       <a href="#historial">Historial</a>
-      <a href="#mensajes" id="msgNav" class="hidden">Mensajes<span class="navbadge hidden" id="msgBadge"></span></a>
       <a href="#trampas">Trampas<span class="navbadge hidden" id="chBadge"></span></a>
+      <a href="#juego">Juego</a>
       <a href="#tipos">Tipos</a>
       <a href="#descarga">Descarga</a>
     </nav>
@@ -642,20 +647,6 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
   </section>
 </div>
 
-<!-- MENSAJES (solo Òscar y Daniel) -->
-<div class="view" id="v-mensajes">
-  <section class="band">
-    <div class="wrap" style="max-width:720px">
-      <h2>Mensajes</h2>
-      <p class="note" style="margin:8px 0 20px" id="msgSub">Chat privado entre Òscar y Daniel.</p>
-      <div class="card">
-        <ul class="chatlist" id="msgList"></ul>
-        <div class="row" style="margin-top:12px"><input id="msgIn" maxlength="300" placeholder="Escribe un mensaje…" autocomplete="off" style="flex:1"><button class="primary" id="msgSend">Enviar</button></div>
-        <div class="msg" id="msgMsg"></div>
-      </div>
-    </div>
-  </section>
-</div>
 
 <!-- TRAMPAS -->
 <div class="view" id="v-trampas">
@@ -670,6 +661,26 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
       </div>
       <p class="note" id="chPerm" style="margin:0 0 12px"></p>
       <ul class="hist" id="cheats"></ul>
+    </div>
+  </section>
+</div>
+
+<!-- JUEGO -->
+<div class="view" id="v-juego">
+  <section class="band">
+    <div class="wrap">
+      <h2>Nevada de regalos</h2>
+      <p class="note" style="margin:8px 0 20px;max-width:70ch">Caen paquetes de regalos de formas raras (de 3 a 5 cajas). Encájalos para completar filas: cada fila llena desaparece. Cuanto más rápido, más puntos. Teclas: ← → mover, ↑ o X girar, ↓ bajar, Espacio soltar, P pausa.</p>
+      <div class="gm-wrap">
+        <div class="gm-board"><canvas id="gmCv" width="300" height="600" aria-label="Tablero del juego"></canvas><div class="gm-over hidden" id="gmOver"></div></div>
+        <div class="stack-c gm-side">
+          <div class="card"><div class="note">Siguiente</div><canvas id="gmNext" width="120" height="120"></canvas>
+            <div class="gm-stats"><div><span class="note">Puntos</span><b id="gmScore">0</b></div><div><span class="note">Filas</span><b id="gmLines">0</b></div><div><span class="note">Nivel</span><b id="gmLevel">1</b></div></div>
+            <div class="row" style="margin-top:10px"><button class="primary" id="gmStart">Jugar</button><button class="small" id="gmPause">Pausa</button></div></div>
+          <div class="card"><h3>Récords</h3><ol class="gm-rank" id="gmRank"></ol></div>
+        </div>
+      </div>
+      <div class="gm-pad" id="gmPad"><button data-k="L" aria-label="Izquierda">◀</button><button data-k="R" aria-label="Girar">⟳</button><button data-k="D" aria-label="Bajar">▼</button><button data-k="H" aria-label="Soltar">⤓</button><button data-k="Rt" aria-label="Derecha">▶</button></div>
     </div>
   </section>
 </div>
@@ -810,9 +821,9 @@ $('loginForm').addEventListener('submit',async e=>{e.preventDefault();
   $('pw').value=$('pw2').value='';err.textContent='';login(pick);
 });
 function login(id){setTimeout(savResume,500);me=P(id);boxOwner=id;setTimeout(renderGen);store.set('rl-me',id+'|'+stats[id].pw);$('login').classList.add('hidden');renderMe();renderAll();if(me.admin)watchCreds()}
-$('logout').addEventListener('click',()=>{clearInterval(savTimer);savTimer=null;savHandle=null;savSay('');me=null;store.set('rl-me',null);$('msgNav').classList.add('hidden');showGames();$('login').classList.remove('hidden');$('pwCard').classList.add('hidden')});
+$('logout').addEventListener('click',()=>{clearInterval(savTimer);savTimer=null;savHandle=null;savSay('');me=null;store.set('rl-me',null);showGames();$('login').classList.remove('hidden');$('pwCard').classList.add('hidden')});
 function tryRemember(){if(me)return;const r=store.get('rl-me');if(!r)return;const[id,tag]=r.split('|');if(P(id)&&stats[id]?.pw&&stats[id].pw===tag)login(id);else store.set('rl-me',null)}
-function renderMe(){$('msgNav').classList.toggle('hidden',!canChat());if(location.hash==='#mensajes'&&!canChat())location.hash='clasificacion';renderChat();if(!me)return;
+function renderMe(){if(!me)return;
   $('meChip').innerHTML=`<span class="dot" style="background:${me.color}"></span>${esc(me.name)}${me.admin?' · admin':''}`;
   for(const id of['rewardsAdmin','rulesAdmin','pwCard'])$(id).classList.toggle('hidden',!me.admin);
   for(const id of['gymWhoWrap','cntWhoWrap'])$(id).classList.toggle('hidden',!me.admin);
@@ -821,15 +832,15 @@ function renderMe(){$('msgNav').classList.toggle('hidden',!canChat());if(locatio
 }
 
 /* ---------- routing ---------- */
-const VIEWS=['clasificacion','combates','ruleta','cajas','editor','intercambios','normas','historial','mensajes','trampas','tipos','descarga'];
+const VIEWS=['clasificacion','combates','ruleta','cajas','editor','intercambios','normas','historial','trampas','juego','tipos','descarga'];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'clasificacion';
   VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
   document.querySelectorAll('#nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(v==='historial')renderHist();
   if(v==='trampas')renderCheats();
-  if(v==='mensajes'){if(!canChat())location.hash='clasificacion';else{renderChat();markChatRead()}}
   if(v==='ruleta')requestAnimationFrame(drawWheel);
   if(v==='intercambios')requestAnimationFrame(()=>drawWheel2());
+  if(v!=='juego')gmPauseIf();
 }
 addEventListener('hashchange',route);
 
@@ -1127,24 +1138,59 @@ $('draws').addEventListener('click',async e=>{const b=e.target.closest('button')
     const at=Date.now();try{await db.doc('events/'+at+'-'+me.id).set({type:'pvp',winner:m[x],loser:m[1-x],gymDraw:g,match:k,by:me.id,at})}catch(y){b.textContent='Error'}}
 });
 
-/* ---------- Mensajes Òscar ⇄ Daniel ---------- */
-// Daniel escribe lo que quiera, pero lo que se envía siempre es la misma frase.
-const DANI_REPLY='Gracias amo Òscar, te quiero mucho ❤️';
-let chat=[];
-const canChat=()=>!!me&&(me.id==='oscar'||me.id==='daniel');
-function renderChat(){if(!canChat())return;const L=$('msgList');
-  $('msgSub').textContent=me.id==='oscar'?'Chat privado con Daniel.':'Chat privado con Òscar.';
-  L.innerHTML=chat.length?chat.map(m=>`<li class="${m.from===me.id?'me':''}">${esc(m.t)}<time>${esc(P(m.from)?.name||'')} · ${when(m.at)}</time></li>`).join(''):'<li class="note" style="background:none">Aún no hay mensajes.</li>';
-  L.scrollTop=L.scrollHeight;const unread=chat.filter(m=>m.from!==me.id&&m.at>(+store.get('rl-chat-'+me.id)||0)).length;
-  $('msgBadge').textContent=unread;$('msgBadge').classList.toggle('hidden',!unread||location.hash==='#mensajes')}
-function markChatRead(){if(!me)return;store.set('rl-chat-'+me.id,String(Date.now()));$('msgBadge').classList.add('hidden')}
-async function sendChat(){if(!canChat())return;const i=$('msgIn'),raw=i.value.trim();if(!raw)return;if(!online){$('msgMsg').textContent='Sin conexión.';return}
-  const t=me.id==='daniel'?DANI_REPLY:raw.slice(0,300),m={from:me.id,t,at:Date.now()};
-  const list=[...chat,m].slice(-200);$('msgSend').disabled=true;
-  try{await db.doc('config/chat-oscar-daniel').set({list,at:m.at});chat=list;i.value='';$('msgMsg').textContent='';renderChat();markChatRead()}
-  catch(x){$('msgMsg').textContent='No se pudo enviar.'}finally{$('msgSend').disabled=false}}
-$('msgSend').addEventListener('click',sendChat);
-$('msgIn').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
+/* ---------- juego: Nevada de regalos ---------- */
+const GW=10,GH=20,GCOL=['#e8392b','#1f8a55','#ffcb05','#5fd0ff','#ef70ef','#f59e42','#f4f4f4'];
+let gm=null,arcade={};
+// pieza al azar de 3 a 5 cajas que crece desde una casilla
+function gmPiece(){const r=Math.random(),n=r<.25?3:r<.7?4:5,c=[[0,0]],has=(x,y)=>c.some(q=>q[0]===x&&q[1]===y);
+  while(c.length<n){const [x,y]=c[Math.floor(Math.random()*c.length)],[dx,dy]=[[1,0],[-1,0],[0,1],[0,-1]][Math.floor(Math.random()*4)];if(!has(x+dx,y+dy))c.push([x+dx,y+dy])}
+  const mx=Math.min(...c.map(q=>q[0])),my=Math.min(...c.map(q=>q[1]));
+  return {c:c.map(([x,y])=>[x-mx,y-my]),col:GCOL[Math.floor(Math.random()*GCOL.length)]}}
+const gmW=c=>Math.max(...c.map(q=>q[0]))+1;
+function gmRot(c){const r=c.map(([x,y])=>[-y,x]),mx=Math.min(...r.map(q=>q[0])),my=Math.min(...r.map(q=>q[1]));return r.map(([x,y])=>[x-mx,y-my])}
+function gmFits(c,px,py){return c.every(([x,y])=>{const X=px+x,Y=py+y;return X>=0&&X<GW&&Y<GH&&(Y<0||!gm.b[Y][X])})}
+function gmSpawn(){const p=gm.next;gm.next=gmPiece();gm.p={...p,x:Math.floor((GW-gmW(p.c))/2),y:-1};if(!gmFits(gm.p.c,gm.p.x,gm.p.y+1)){gmEnd();return}gm.p.y=0;gmDrawNext()}
+function gmStart(){gm={b:Array.from({length:GH},()=>Array(GW).fill(null)),score:0,lines:0,level:1,next:gmPiece(),run:true,t:0,acc:0};gmSpawn();$('gmOver').classList.add('hidden');$('gmPause').textContent='Pausa';gmStats();gm.t=performance.now();requestAnimationFrame(gmLoop)}
+const gmSpeed=()=>Math.max(70,800*Math.pow(.85,gm.level-1));
+function gmLoop(now){if(!gm||!gm.run)return;gm.acc+=now-gm.t;gm.t=now;while(gm.acc>=gmSpeed()){gm.acc-=gmSpeed();gmStep();if(!gm.run)break}gmDraw();if(gm.run)requestAnimationFrame(gmLoop)}
+function gmStep(){const p=gm.p;if(gmFits(p.c,p.x,p.y+1)){p.y++;return}gmLock()}
+function gmLock(){const p=gm.p;for(const [x,y] of p.c){if(p.y+y<0){gmEnd();return}gm.b[p.y+y][p.x+x]=p.col}
+  let n=0;for(let y=GH-1;y>=0;y--)if(gm.b[y].every(Boolean)){gm.b.splice(y,1);gm.b.unshift(Array(GW).fill(null));n++;y++}
+  if(n){gm.lines+=n;gm.score+=[0,100,300,500,800,1200][Math.min(n,5)]*gm.level;gm.level=1+Math.floor(gm.lines/10)}
+  gmStats();gmSpawn()}
+function gmMove(k){if(!gm||!gm.run||gm.paused)return;const p=gm.p;
+  if(k==='L'&&gmFits(p.c,p.x-1,p.y))p.x--;
+  else if(k==='Rt'&&gmFits(p.c,p.x+1,p.y))p.x++;
+  else if(k==='D'){if(gmFits(p.c,p.x,p.y+1)){p.y++;gm.score+=1;gmStats()}else gmLock()}
+  else if(k==='H'){let d=0;while(gmFits(p.c,p.x,p.y+1)){p.y++;d++}gm.score+=d*2;gmLock()}
+  else if(k==='R'){const r=gmRot(p.c);for(const dx of [0,-1,1,-2,2])if(gmFits(r,p.x+dx,p.y)){p.c=r;p.x+=dx;break}}
+  gmDraw()}
+function gmBox(c,x,y,s,col){c.fillStyle=col;c.fillRect(x+1,y+1,s-2,s-2);c.fillStyle='rgba(0,0,0,.25)';c.fillRect(x+1,y+s-5,s-2,4);
+  c.fillStyle=col==='#ffcb05'||col==='#f4f4f4'?'#c0392b':'#ffcb05';c.fillRect(x+s/2-2,y+1,4,s-2);c.fillRect(x+1,y+s/2-2,s-2,4)}
+function gmDraw(){const cv=$('gmCv'),c=cv.getContext('2d'),s=cv.width/GW;c.clearRect(0,0,cv.width,cv.height);
+  c.strokeStyle='rgba(255,255,255,.04)';for(let x=1;x<GW;x++){c.beginPath();c.moveTo(x*s,0);c.lineTo(x*s,cv.height);c.stroke()}
+  if(!gm)return;gm.b.forEach((r,y)=>r.forEach((col,x)=>col&&gmBox(c,x*s,y*s,s,col)));
+  const p=gm.p;if(p&&gm.run){let gy=p.y;while(gmFits(p.c,p.x,gy+1))gy++;c.globalAlpha=.2;p.c.forEach(([x,y])=>gmBox(c,(p.x+x)*s,(gy+y)*s,s,p.col));c.globalAlpha=1;
+    p.c.forEach(([x,y])=>p.y+y>=0&&gmBox(c,(p.x+x)*s,(p.y+y)*s,s,p.col))}}
+function gmDrawNext(){const cv=$('gmNext'),c=cv.getContext('2d'),s=22,q=gm.next;c.clearRect(0,0,cv.width,cv.height);
+  const w=gmW(q.c),h=Math.max(...q.c.map(v=>v[1]))+1;q.c.forEach(([x,y])=>gmBox(c,(cv.width-w*s)/2+x*s,(cv.height-h*s)/2+y*s,s,q.col))}
+function gmStats(){$('gmScore').textContent=gm.score;$('gmLines').textContent=gm.lines;$('gmLevel').textContent=gm.level}
+async function gmEnd(){gm.run=false;gmDraw();const sc=gm.score,mine=me&&arcade[me.id];let rec='';
+  if(me&&online&&sc>0&&(!mine||sc>mine.s)){rec='<p>🎉 ¡Nuevo récord tuyo!</p>';const best={...arcade,[me.id]:{s:sc,at:Date.now()}};try{await db.doc('config/arcade').set({best});arcade=best;gmRank()}catch(x){}}
+  $('gmOver').innerHTML=`<h3 style="margin:0">Fin de la partida</h3><p style="margin:0">${sc} puntos · ${gm.lines} filas</p>${rec}${me?'':'<p class="note">Entra con tu nombre para guardar récords.</p>'}<button class="primary" id="gmAgain">Otra vez</button>`;
+  $('gmOver').classList.remove('hidden');$('gmAgain').addEventListener('click',gmStart)}
+function gmPauseIf(){if(gm&&gm.run&&!gm.paused){gm.paused=true;gm.run=false;$('gmPause').textContent='Seguir'}}
+function gmTogglePause(){if(!gm)return;if(gm.paused){gm.paused=false;gm.run=true;gm.t=performance.now();$('gmPause').textContent='Pausa';requestAnimationFrame(gmLoop)}else gmPauseIf()}
+function gmRank(){const L=PLAYERS.filter(p=>arcade[p.id]).sort((a,b)=>arcade[b.id].s-arcade[a.id].s);
+  $('gmRank').innerHTML=L.length?L.map(p=>`<li><b>${esc(p.name)}</b> · ${arcade[p.id].s} pts <span class="note">${when(arcade[p.id].at)}</span></li>`).join(''):'<li class="note" style="list-style:none;margin-left:-22px">Nadie ha jugado aún.</li>'}
+$('gmStart').addEventListener('click',()=>{gmStart();$('gmCv').scrollIntoView({block:'nearest'})});
+$('gmPause').addEventListener('click',gmTogglePause);
+$('gmPad').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)gmMove(b.dataset.k)});
+addEventListener('keydown',e=>{if(location.hash!=='#juego'||!gm||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
+  const k={ArrowLeft:'L',ArrowRight:'Rt',ArrowDown:'D',ArrowUp:'R',x:'R',X:'R',' ':'H'}[e.key];
+  if(e.key==='p'||e.key==='P'){gmTogglePause();e.preventDefault();return}
+  if(k&&gm.run){gmMove(k);e.preventDefault()}});
+gmDraw();gmRank();
 
 /* ---------- Showdown ---------- */
 const toID=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -1631,7 +1677,7 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
   db.doc('config/rewards').onSnapshot(s=>{cfg.rewards=s.exists?s.data().list:null;if(!spinning)drawWheel();renderLog();renderOdds()});
   db.collection('spins').onSnapshot(snap=>{srcReady.add('spins');spins=snap.docs.map(d=>({...d.data(),_id:d.id}));renderLog();renderOdds();renderGen();renderHist();syncLog()});
   db.collection('mons').onSnapshot(snap=>{srcReady.add('mons');mons=snap.docs.map(d=>({...d.data(),_id:d.id}));renderBoard();renderBoxes();renderTrades();watchMons();renderCheats()});
-  db.doc('config/chat-oscar-daniel').onSnapshot(s=>{chat=s.exists?(s.data().list||[]):[];renderChat();if(location.hash==='#mensajes')markChatRead()});
+  db.doc('config/arcade').onSnapshot(s=>{arcade=s.exists?(s.data().best||{}):{};gmRank()});
   db.doc('config/trampas').onSnapshot(s=>{chRev=s.exists?(s.data().ok||{}):{};renderCheats()});
   db.collection('trades').onSnapshot(snap=>{srcReady.add('trades');trades=snap.docs.map(d=>({...d.data(),_id:d.id}));renderTrades();renderHist();syncLog()});
   db.collection('randoms').onSnapshot(snap=>{srcReady.add('randoms');randoms=snap.docs.map(d=>d.data());renderGen();renderHist();syncLog()});
