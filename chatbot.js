@@ -329,8 +329,8 @@
     if (!v) return $('cbBtn').focus();
     $('cbIn').focus();
     if (started) return; started = true;
-    say(AI() ? '¡Hola! Soy <b>Òscarin Chispin</b>, tu guía de <b>Boundless 2</b> con <b>inteligencia artificial</b>. Pregúntame lo que quieras del romhack como se lo preguntarías a un amigo: respondo con la información de <a href="' + WIKI + '" target="_blank" rel="noopener">boundlessblack2wiki.com</a> y me acuerdo de lo que hablamos.'
-      : '¡Hola! Soy <b>Òscarin Chispin</b>, tu guía de <b>Boundless 2</b>. Respondo con la información de <a href="' + WIKI + '" target="_blank" rel="noopener">boundlessblack2wiki.com</a> (los datos están en inglés).', 'bot');
+    say(AI() ? '¡Konnichiwa, senpai! :3 Soy <b>Òscarin Chispin</b>, tu guía kawaii de <b>Boundless 2</b> con <b>inteligencia artificial</b> uwu. Pregúntame lo que quieras del romhack… ¡p-pero no es que me haga ilusión ayudarte ni nada, hmpf! Respondo con la información de <a href="' + WIKI + '" target="_blank" rel="noopener">boundlessblack2wiki.com</a> y me acuerdo de lo que hablamos.'
+      : '¡Konnichiwa, senpai! :3 Soy <b>Òscarin Chispin</b>, tu guía kawaii de <b>Boundless 2</b> uwu. Respondo con la información de <a href="' + WIKI + '" target="_blank" rel="noopener">boundlessblack2wiki.com</a> (los datos están en inglés).', 'bot');
     const s = document.createElement('div'); s.className = 'cb-sug';
     s.innerHTML = SUG.map(t => `<button type="button">${esc(t)}</button>`).join('');
     s.addEventListener('click', e => { const b = e.target.closest('button'); if (b) ask(b.textContent); });
