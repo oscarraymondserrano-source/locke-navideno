@@ -1,7 +1,8 @@
 /* Pokédex de Boundless 2: puente entre la web (GitHub Pages) y la IA.
    La web busca en su copia de la wiki y manda la pregunta junto con las páginas relevantes.
    Este Worker guarda la clave y devuelve la respuesta en streaming:
-   - con el secreto OPENAI_API_KEY usa ChatGPT (modelo en la variable OPENAI_MODEL, opcional);
+   - con el secreto GEMINI_API_KEY usa Gemini de Google (gratis, modelo en GEMINI_MODEL, opcional);
+   - con OPENAI_API_KEY usa ChatGPT (modelo en la variable OPENAI_MODEL, opcional);
    - si no, con ANTHROPIC_API_KEY usa Claude. */
 import Anthropic from "@anthropic-ai/sdk";
 
@@ -12,6 +13,7 @@ const ALLOWED_ORIGINS = [
 const MODEL = "claude-opus-5-6";
 // se prueba el de OPENAI_MODEL y, si OpenAI dice que no existe, el siguiente de la lista
 const OPENAI_MODELS = ["gpt-5.6-terra", "gpt-5.4-mini", "gpt-5-mini", "gpt-4.1-mini", "gpt-4o-mini"];
+const GEMINI_MODELS = ["gemini-3-flash", "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
 const LIMITS = { question: 600, turns: 8, turnChars: 4000, docs: 16, contextChars: 40000 };
 const RATE = { max: 30, windowMs: 10 * 60 * 1000 }; // por IP y por instancia del Worker
 
@@ -54,7 +56,7 @@ export default {
     if (request.method === "GET") return text("Pokédex de Boundless 2: funcionando.", 200, ok ? origin : "");
     if (request.method !== "POST") return text("Método no permitido", 405, ok ? origin : "");
     if (!ok) return text("Origen no permitido", 403);
-    if (!env.OPENAI_API_KEY && !env.ANTHROPIC_API_KEY) return text("Falta configurar la clave OPENAI_API_KEY en el Worker.", 500, origin);
+    if (!env.GEMINI_API_KEY && !env.OPENAI_API_KEY && !env.ANTHROPIC_API_KEY) return text("Falta configurar la clave GEMINI_API_KEY en el Worker.", 500, origin);
     if (rateLimited(request.headers.get("CF-Connecting-IP") || "?")) return text("Demasiadas preguntas seguidas. Espera unos minutos.", 429, origin);
 
     let body;
@@ -82,7 +84,10 @@ export default {
     }
     const userMsg = `<wiki>\n${docs.join("\n") || "(no se ha encontrado ninguna página relacionada)"}\n</wiki>\n\nPregunta: ${question}`;
 
-    if (env.OPENAI_API_KEY) return openai(env, history, userMsg, origin);
+    if (env.GEMINI_API_KEY) return openai({ name: "Gemini", key: env.GEMINI_API_KEY, base: env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai",
+      models: [env.GEMINI_MODEL, ...GEMINI_MODELS], tokens: "max_tokens" }, history, userMsg, origin);
+    if (env.OPENAI_API_KEY) return openai({ name: "ChatGPT", key: env.OPENAI_API_KEY, base: env.OPENAI_BASE_URL || "https://api.openai.com/v1",
+      models: [env.OPENAI_MODEL, ...OPENAI_MODELS], tokens: "max_completion_tokens" }, history, userMsg, origin);
 
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {}) });
     const { readable, writable } = new TransformStream();
@@ -124,31 +129,33 @@ export default {
   },
 };
 
-let goodModel = "";
-async function openai(env, history, userMsg, origin) {
-  const base = (env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
-  const models = [...new Set([env.OPENAI_MODEL, goodModel, ...OPENAI_MODELS].filter(Boolean))];
+const goodModel = {};
+// API compatible con OpenAI (ChatGPT o Gemini)
+async function openai(cfg, history, userMsg, origin) {
+  const base = cfg.base.replace(/\/$/, "");
+  const models = [...new Set([cfg.models[0], goodModel[cfg.name], ...cfg.models.slice(1)].filter(Boolean))];
   const messages = [{ role: "system", content: SYSTEM }, ...history, { role: "user", content: userMsg }];
   let res, lastErr = "";
   for (const model of models) {
     res = await fetch(base + "/chat/completions", {
       method: "POST",
-      headers: { "Authorization": "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, messages, stream: true, max_completion_tokens: 8000 }),
+      headers: { "Authorization": "Bearer " + cfg.key, "Content-Type": "application/json" },
+      body: JSON.stringify({ model, messages, stream: true, [cfg.tokens]: 8000 }),
     }).catch(e => ({ ok: false, status: 0, text: async () => String(e) }));
-    if (res.ok) { goodModel = model; break; }
+    if (res.ok) { goodModel[cfg.name] = model; break; }
     lastErr = await res.text().catch(() => "");
-    console.log("openai", model, res.status, lastErr.slice(0, 300));
+    console.log(cfg.name, model, res.status, lastErr.slice(0, 300));
     // modelo inexistente o sin acceso: probar el siguiente
     if ((res.status === 404 || res.status === 400 || res.status === 403) && /model/i.test(lastErr)) continue;
     break;
   }
   if (!res.ok) {
     const st = res.status;
-    const msg = st === 401 ? "La clave de OpenAI no es válida."
-      : st === 429 ? (/quota|billing/i.test(lastErr) ? "La cuenta de OpenAI no tiene saldo." : "ChatGPT está saturado. Prueba en un rato.")
-      : st >= 500 ? "ChatGPT no está disponible ahora mismo. Prueba en un rato."
-      : "No he podido contactar con ChatGPT.";
+    const N = cfg.name;
+    const msg = st === 401 || (st === 400 && /api key/i.test(lastErr)) ? `La clave de ${N} no es válida.`
+      : st === 429 ? (N === "Gemini" ? "Se ha llegado al límite gratuito de Gemini por ahora. Prueba en un rato." : /quota|billing/i.test(lastErr) ? "La cuenta de OpenAI no tiene saldo." : "ChatGPT está saturado. Prueba en un rato.")
+      : st >= 500 ? `${N} no está disponible ahora mismo. Prueba en un rato.`
+      : `No he podido contactar con ${N}.`;
     return text("⚠️ " + msg, 200, origin);
   }
   // SSE de OpenAI → texto plano
@@ -174,7 +181,7 @@ async function openai(env, history, userMsg, origin) {
       if (finish === "length") await writer.write(enc.encode("\n\n…(respuesta cortada)"));
       else if (finish === "content_filter") await writer.write(enc.encode("\n\nNo puedo responder a eso."));
     } catch (e) {
-      try { await writer.write(enc.encode("\n\n⚠️ Se ha cortado la conexión con ChatGPT.")); } catch {}
+      try { await writer.write(enc.encode("\n\n⚠️ Se ha cortado la conexión con " + cfg.name + ".")); } catch {}
     } finally { try { await writer.close(); } catch {} }
   })();
   return new Response(readable, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...cors(origin) } });

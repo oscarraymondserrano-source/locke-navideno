@@ -1,6 +1,6 @@
 /* Asistente de Boundless 2: responde preguntas con la información de boundlessblack2wiki.com
    (copiada en wiki-kb.json). Si hay un Worker configurado (ai-config.js), busca las páginas relevantes y
-   se las pasa a la IA (ChatGPT) para que responda; si no, responde con la búsqueda local. */
+   se las pasa a la IA (Gemini, ChatGPT o Claude) para que responda; si no, responde con la búsqueda local. */
 (() => {
   const WIKI = 'https://boundlessblack2wiki.com';
   const TYPES = 'normal fire water grass electric ice fighting poison ground flying psychic bug rock ghost dragon dark steel fairy'.split(' ');
@@ -198,7 +198,7 @@
     return {html: `<b>${esc(d.n || d.t)}</b><br>` + pre(bestPassage(d, qt)), links: r.slice(0, 4).map(x => x[1])};
   }
 
-  /* ---------- IA (ChatGPT vía el Worker) ---------- */
+  /* ---------- IA (vía el Worker) ---------- */
   // páginas de la wiki que se mandan a la IA con cada pregunta (las mismas búsquedas de arriba, juntas)
   function retrieve(raw, prev) {
     const out = [], seen = new Set();
@@ -329,7 +329,7 @@
     if (!v) return $('cbBtn').focus();
     $('cbIn').focus();
     if (started) return; started = true;
-    say(AI() ? '¡Hola! Soy la Pokédex de <b>Boundless 2</b>, con <b>ChatGPT</b>. Pregúntame lo que quieras del romhack como se lo preguntarías a un amigo: respondo con la información de <a href="' + WIKI + '" target="_blank" rel="noopener">boundlessblack2wiki.com</a> y me acuerdo de lo que hablamos.'
+    say(AI() ? '¡Hola! Soy la Pokédex de <b>Boundless 2</b>, con <b>inteligencia artificial</b>. Pregúntame lo que quieras del romhack como se lo preguntarías a un amigo: respondo con la información de <a href="' + WIKI + '" target="_blank" rel="noopener">boundlessblack2wiki.com</a> y me acuerdo de lo que hablamos.'
       : '¡Hola! Soy la Pokédex de <b>Boundless 2</b>. Respondo con la información de <a href="' + WIKI + '" target="_blank" rel="noopener">boundlessblack2wiki.com</a> (los datos están en inglés).', 'bot');
     const s = document.createElement('div'); s.className = 'cb-sug';
     s.innerHTML = SUG.map(t => `<button type="button">${esc(t)}</button>`).join('');
@@ -344,7 +344,7 @@
     try { await load(); } catch (e) { wait.classList.remove('cb-wait'); wait.textContent = 'No he podido cargar los datos de la wiki. Recarga la página.'; return; }
     if (AI()) {
       try { await askAI(text, wait); return; }
-      catch (e) { wait.classList.remove('cb-wait'); wait.innerHTML = '<span class="cb-tip">ChatGPT no responde ahora' + (e && e.message && e.message.length < 120 && !/fetch|HTTP|vacío/i.test(e.message) ? ' (' + esc(e.message.trim()) + ')' : '') + '. Te contesto con la búsqueda básica:</span>'; }
+      catch (e) { wait.classList.remove('cb-wait'); wait.innerHTML = '<span class="cb-tip">La IA no responde ahora' + (e && e.message && e.message.length < 120 && !/fetch|HTTP|vacío/i.test(e.message) ? ' (' + esc(e.message.trim()) + ')' : '') + '. Te contesto con la búsqueda básica:</span>'; }
       const a = answer(text); say(a.html, 'bot', a.links); return;
     }
     const a = answer(text); wait.remove(); say(a.html, 'bot', a.links);

@@ -1,27 +1,35 @@
-# Pokédex con ChatGPT (Cloudflare Worker)
+# Pokédex con IA (Cloudflare Worker)
 
-La web está en GitHub Pages y no puede guardar claves secretas, así que la Pokédex habla con ChatGPT
-a través de este pequeño servidor gratuito de Cloudflare, que guarda tu clave de OpenAI.
+La web está en GitHub Pages y no puede guardar claves secretas, así que la Pokédex habla con la IA
+a través de este pequeño servidor gratuito de Cloudflare, que guarda la clave.
 
-## Montarlo (una vez, unos 10 minutos)
+Sirve con tres IA; usa la primera cuya clave encuentre:
 
-1. **Clave de OpenAI**: entra en https://platform.openai.com, añade saldo en *Billing* (con 5 $ hay para
-   muchas preguntas) y crea una clave en *API keys*. Pon un límite de gasto mensual en *Limits*.
-   (La suscripción ChatGPT Plus no sirve: la API se paga aparte.)
-2. **Cloudflare**: crea una cuenta gratis en https://dash.cloudflare.com → *Workers & Pages* →
+| Secreto | IA | Precio |
+|---|---|---|
+| `GEMINI_API_KEY` | Gemini de Google | **Gratis** (con límite de preguntas al día) |
+| `OPENAI_API_KEY` | ChatGPT | De pago, aparte de ChatGPT Plus |
+| `ANTHROPIC_API_KEY` | Claude | De pago |
+
+## Montarlo gratis con Gemini (unos 10 minutos, sin tarjeta)
+
+1. **Clave de Gemini**: entra con tu cuenta de Google en https://aistudio.google.com/apikey →
+   *Create API key* → cópiala. No hace falta tarjeta.
+2. **Cloudflare** (gratis): crea una cuenta en https://dash.cloudflare.com → *Workers & Pages* →
    *Create* → *Start with Hello World* → ponle de nombre `pokedex-locke` → *Deploy*.
 3. *Edit code*: borra todo, pega el contenido de [`worker.js`](worker.js) (entero) y pulsa *Deploy*.
 4. En el Worker, *Settings* → *Variables and Secrets* → *Add*: tipo **Secret**, nombre
-   `OPENAI_API_KEY`, valor tu clave → *Deploy*.
-   Opcional: una variable de texto `OPENAI_MODEL` con el modelo que quieras (si no, usa el primero que
-   funcione de esta lista: gpt-5.6-terra, gpt-5.4-mini, gpt-5-mini, gpt-4.1-mini, gpt-4o-mini).
+   `GEMINI_API_KEY`, valor tu clave → *Deploy*.
 5. Copia la dirección del Worker (algo como `https://pokedex-locke.TU-USUARIO.workers.dev`) y ponla en
    [`../ai-config.js`](../ai-config.js): `window.BB2_AI_URL = 'https://…workers.dev';`
 
 ## Detalles
 
-- Cada pregunta manda unas 10 páginas de la wiki (≈10.000 tokens). Con un modelo «mini» son décimas de céntimo.
+- Modelo: se prueba en orden `gemini-3-flash`, `gemini-flash-latest`, `gemini-2.5-flash`, `gemini-2.0-flash`
+  y se queda con el primero que exista. Para fijar otro, añade la variable `GEMINI_MODEL`
+  (o `OPENAI_MODEL` con ChatGPT).
+- En el plan gratis de Gemini, Google puede usar las preguntas para mejorar sus productos (aquí solo
+  van preguntas del juego y páginas de la wiki). Si se pasa el límite diario, la Pokédex avisa y
+  responde con la búsqueda básica.
 - Solo acepta peticiones desde la web del Locke, y como mucho 30 preguntas cada 10 minutos por persona.
-- Si el Worker falla o no está configurado, la Pokédex responde con la búsqueda básica de siempre.
-- También funciona con Claude: si en vez de `OPENAI_API_KEY` pones el secreto `ANTHROPIC_API_KEY`.
 - Código fuente en `src/index.js`; `worker.js` se genera con `npm install && npm run build`.
