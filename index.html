@@ -195,6 +195,18 @@ button.rainbow:disabled{background:#2a3863;animation:none}
 .t48c.v0{background:#e9f2ff}.t48c.v1{background:#ffe08a}.t48c.v2{background:#ffcb05}.t48c.v3{background:#f9b4d0}.t48c.v4{background:#f48fb1}.t48c.v5{background:#b39ddb}
 .t48c.v6{background:#80cbc4}.t48c.v7{background:#5fd0ff}.t48c.v8{background:#e8392b}.t48c.v9{background:#1f8a55}.t48c.v10{background:#ffd700;box-shadow:0 0 16px #ffd700}
 .t48c.pop{animation:t48pop .18s}@keyframes t48pop{from{transform:scale(.5)}to{transform:none}}@media (prefers-reduced-motion:reduce){.t48c.pop{animation:none}}
+.mg-grid.wood{background:#8a5a2b;width:min(94vw,560px);gap:2px;padding:4px}.mg-grid.wood .mgc{background:#d9a964;border-radius:3px}.mgc.lastp{box-shadow:inset 0 0 0 2px #fff}
+.manc{display:flex;gap:8px;align-items:stretch;background:#6b3f1d;padding:10px;border-radius:40px;max-width:100%;overflow:auto}
+.manc .rows{display:flex;flex-direction:column;gap:8px}.mrow{display:flex;gap:8px}
+.pit{all:unset;width:min(11vw,58px);height:min(11vw,58px);border-radius:50%;background:#3d2410;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:2px;position:relative;cursor:pointer;box-shadow:inset 0 3px 6px rgba(0,0,0,.6)}
+.pit:disabled{cursor:default;opacity:.85}.pit:not(:disabled):hover{box-shadow:inset 0 0 0 3px #ffcb05}.pit b{position:absolute;top:-4px;right:-2px;font-size:12px;background:#111;border-radius:8px;padding:0 5px}
+.seed{width:8px;height:8px;border-radius:50%;background:#e9f2ff;display:block}.store{width:min(13vw,70px);border-radius:35px;background:#3d2410;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px}
+.store .mgs{width:52px;height:52px}.store b{font-family:"Pixelify Sans";font-size:24px}
+.nim{display:flex;flex-direction:column;gap:10px}.nrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.nrow .note{width:80px}
+.nb{all:unset;width:36px;height:36px;border-radius:50%;cursor:pointer;background:linear-gradient(#e8392b 0 46%,#111 46% 54%,#f4f4f4 54%);box-shadow:0 2px 0 #000}.nb:disabled{cursor:default}
+.nb:not(:disabled):hover,.nb:not(:disabled):hover~.nb{outline:3px solid #ffcb05;outline-offset:1px}
+.mgc.card{background:#1f8a55;font-size:24px}.mgc.card.up{background:#e9f2ff}.mgc.got.p1{box-shadow:inset 0 0 0 3px #e8392b}.mgc.got.p2{box-shadow:inset 0 0 0 3px #ffcb05}
+.pig{text-align:center;max-width:320px}.pig .die{font-size:96px;line-height:1}
 .gm-tabs{flex-wrap:wrap;margin-bottom:20px}
 .chboard{display:grid;grid-template-columns:repeat(8,1fr);width:min(88vw,480px);aspect-ratio:1;border:4px solid #2a3a6a;border-radius:8px;overflow:hidden}
 .cq{all:unset;display:flex;align-items:center;justify-content:center;font-size:min(8.5vw,46px);line-height:1;cursor:pointer;position:relative}
@@ -746,24 +758,24 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
 
       <div class="gm-sec hidden" id="gs-chess">
         <h3>Ajedrez</h3>
-        <p class="note" style="margin:8px 0 16px;max-width:70ch">Las piezas son Pokémon: Pikachu peones, Rapidash caballos, Alakazam alfiles, Onix torres, Gardevoir dama y Charizard rey contra el equipo siniestro. Juega con el equipo de Pikachu contra Rudolf (la CPU) o contra un amigo en el mismo ordenador. Toca una pieza y luego la casilla. Los peones coronan en dama.</p>
+        <p class="note" style="margin:8px 0 16px;max-width:70ch">Las piezas son Pokémon: Pikachu peones, Rapidash caballos, Alakazam alfiles, Onix torres, Gardevoir dama y Charizard rey contra el equipo siniestro. Juega con el equipo de Pikachu contra Belmonte el del Monte (la CPU) o contra un amigo en el mismo ordenador. Toca una pieza y luego la casilla. Los peones coronan en dama.</p>
         <div class="gm-wrap">
           <div><div class="chboard" id="chBoard"></div><p class="msg" id="chMsg" style="margin-top:8px"></p></div>
           <div class="stack-c gm-side">
-            <div class="card"><div class="row"><button class="primary" id="chCpu">Nueva vs Rudolf</button><button class="small" id="ch2p">Nueva a 2 jugadores</button><button class="small hidden" id="chResign">Rendirse</button></div><p class="note" style="margin:8px 0 0">Para jugar contra un amigo desde otro ordenador: pestaña 🌐 Online.</p></div>
-            <div class="card"><h3>Contra Rudolf</h3><ol class="gm-rank" id="chRank"></ol></div>
+            <div class="card"><div class="row"><button class="primary" id="chCpu">Nueva vs Belmonte el del Monte</button><button class="small" id="ch2p">Nueva a 2 jugadores</button><button class="small hidden" id="chResign">Rendirse</button></div><p class="note" style="margin:8px 0 0">Para jugar contra un amigo desde otro ordenador: pestaña 🌐 Online.</p></div>
+            <div class="card"><h3>Contra Belmonte el del Monte</h3><ol class="gm-rank" id="chRank"></ol></div>
           </div>
         </div>
       </div>
 
       <div class="gm-sec hidden" id="gs-c4">
         <h3>4 en raya Pokémon</h3>
-        <p class="note" style="margin:8px 0 16px;max-width:70ch">Toca una columna para soltar tu ficha (con el primer Pokémon de tu equipo). Gana quien junte 4 seguidas en horizontal, vertical o diagonal. Contra Rudolf, a 2 jugadores aquí, o contra un amigo en 🌐 Online.</p>
+        <p class="note" style="margin:8px 0 16px;max-width:70ch">Toca una columna para soltar tu ficha (con el primer Pokémon de tu equipo). Gana quien junte 4 seguidas en horizontal, vertical o diagonal. Contra Belmonte el del Monte, a 2 jugadores aquí, o contra un amigo en 🌐 Online.</p>
         <div class="gm-wrap">
           <div><div class="c4board" id="c4Board"></div><p class="msg" id="c4Msg" style="margin-top:8px"></p></div>
           <div class="stack-c gm-side">
-            <div class="card"><div class="row"><button class="primary" id="c4Cpu">Nueva vs Rudolf</button><button class="small" id="c42p">2 jugadores aquí</button></div></div>
-            <div class="card"><h3>Contra Rudolf</h3><ol class="gm-rank" id="c4Rank"></ol></div>
+            <div class="card"><div class="row"><button class="primary" id="c4Cpu">Nueva vs Belmonte el del Monte</button><button class="small" id="c42p">2 jugadores aquí</button></div></div>
+            <div class="card"><h3>Contra Belmonte el del Monte</h3><ol class="gm-rank" id="c4Rank"></ol></div>
           </div>
         </div>
       </div>
@@ -773,18 +785,18 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
         <div class="gm-wrap">
           <div><div class="chboard" id="dmBoard"></div><p class="msg" id="dmMsg" style="margin-top:8px"></p></div>
           <div class="stack-c gm-side">
-            <div class="card"><div class="row"><button class="primary" id="dmCpu">Nueva vs Rudolf</button><button class="small" id="dm2p">2 jugadores aquí</button></div></div>
-            <div class="card"><h3>Contra Rudolf</h3><ol class="gm-rank" id="dmRank"></ol></div>
+            <div class="card"><div class="row"><button class="primary" id="dmCpu">Nueva vs Belmonte el del Monte</button><button class="small" id="dm2p">2 jugadores aquí</button></div></div>
+            <div class="card"><h3>Contra Belmonte el del Monte</h3><ol class="gm-rank" id="dmRank"></ol></div>
           </div>
         </div>
       </div>
       <div class="gm-sec hidden" id="gs-mas">
         <h3>Más juegos</h3>
         <div class="row" style="align-items:end;margin:8px 0 6px"><div style="flex:0 1 260px"><label class="f" for="mgSel">Juego</label><select id="mgSel"></select></div>
-          <button class="primary" id="mgCpu">Nueva vs Rudolf</button><button class="small" id="mg2p">2 jugadores aquí</button></div>
+          <button class="primary" id="mgCpu">Nueva vs Belmonte el del Monte</button><button class="small" id="mg2p">2 jugadores aquí</button></div>
         <p class="note" id="mgHelp" style="max-width:70ch"></p><p class="note">Para jugar contra un amigo desde otro ordenador: 🌐 Online → elige el juego y reta.</p>
         <div class="gm-wrap"><div><p class="msg" id="mgMsg"></p><div id="mgBox"></div></div>
-          <div class="stack-c gm-side"><div class="card"><h3>Contra Rudolf (todos)</h3><ol class="gm-rank" id="mgRank"></ol></div></div></div>
+          <div class="stack-c gm-side"><div class="card"><h3>Contra Belmonte el del Monte (todos)</h3><ol class="gm-rank" id="mgRank"></ol></div></div></div>
       </div>
       <div class="gm-sec hidden" id="gs-t48">
         <h3>2048 Pokémon</h3>
@@ -808,12 +820,12 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
 
       <div class="gm-sec hidden" id="gs-futbol">
         <h3>Fútbol de cabezas</h3>
-        <p class="note" style="margin:8px 0 16px;max-width:70ch">Partido de 90 segundos con una Poké Ball de balón: tu cabeza es el primer Pokémon de tu equipo. Remata de cabeza o chuta. Jugador 1 (rojo): A/D mover, W saltar, S o Espacio chutar. Jugador 2 (azul): flechas ← → mover, ↑ saltar, ↓ chutar. O juega contra Rudolf.</p>
+        <p class="note" style="margin:8px 0 16px;max-width:70ch">Partido de 90 segundos con una Poké Ball de balón: tu cabeza es el primer Pokémon de tu equipo. Remata de cabeza o chuta. Jugador 1 (rojo): A/D mover, W saltar, S o Espacio chutar. Jugador 2 (azul): flechas ← → mover, ↑ saltar, ↓ chutar. O juega contra Belmonte el del Monte.</p>
         <div class="gm-board" style="flex:none;max-width:800px"><canvas id="fbCv" width="800" height="420" aria-label="Campo de fútbol"></canvas><div class="gm-over hidden" id="fbOver"></div></div>
         <div class="gm-pad" id="fbPad" style="max-width:800px"><button data-t="tL" aria-label="Izquierda">◀</button><button data-t="tR" aria-label="Derecha">▶</button><button data-t="tJ" aria-label="Saltar">⤒</button><button data-t="tK" aria-label="Chutar">👟</button></div>
         <div class="msg" id="fbMsgOl"></div>
-        <div class="row" style="margin-top:12px"><button class="primary" id="fbCpu">Jugar vs Rudolf</button><button class="small" id="fb2p">2 jugadores</button></div>
-        <div class="card" style="margin-top:16px;max-width:520px"><h3>Contra Rudolf</h3><ol class="gm-rank" id="fbRank"></ol></div>
+        <div class="row" style="margin-top:12px"><button class="primary" id="fbCpu">Jugar vs Belmonte el del Monte</button><button class="small" id="fb2p">2 jugadores</button></div>
+        <div class="card" style="margin-top:16px;max-width:520px"><h3>Contra Belmonte el del Monte</h3><ol class="gm-rank" id="fbRank"></ol></div>
       </div>
     </div>
   </section>
@@ -1831,7 +1843,7 @@ window.LOCKE={admin:{PLAYERS,GYM,calc,rules,rewards,sgn,hash,shuffle,drawSlot,pa
 }
 </script>
 <script src="sav.js?v=20261222g"></script>
-<script src="games.js?v=20261222e"></script>
+<script src="games.js?v=20261222f"></script>
 <script src="sav-core.js?v=20261222g"></script>
 <script src="sav-edit.js?v=20261222g"></script>
 <script src="types.js?v=20261222c"></script>
