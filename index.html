@@ -1593,8 +1593,9 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
   db.collection('randoms').onSnapshot(snap=>{srcReady.add('randoms');randoms=snap.docs.map(d=>d.data());renderGen();renderHist();syncLog()});
   db.collection('log').onSnapshot(snap=>{hlog=new Map(snap.docs.map(d=>[d.id,d.data()]));logOk=true;renderHist();syncLog();watchMons();renderCheats();renderBoard()},()=>{logOk=false;renderHist();syncLog();renderCheats()});
 })();
-// lo que necesitan teambuilder.js y sav-edit.js
-window.LOCKE={get savHandle(){return savHandle},get badges(){return me?[...calc()[me.id].gyms].sort((a,b)=>a-b):[]},$,esc,fmt,store,DEX,slug,spr,sprPct,monName,monLabel,ownMons,isMine,calcStats,loadMD,get me(){return me},get mons(){return mons},get db(){return db},get online(){return online},get MD(){return MD}};
+// lo que necesitan teambuilder.js, sav-edit.js y abismo.js
+window.LOCKE={admin:{PLAYERS,GYM,calc,rules,rewards,sgn,hash,shuffle,drawSlot,parseShowdown,findSpecies,sdFields,toKey:x=>String(x??'').normalize('NFD').replace(/[^a-z0-9]/gi,'').toLowerCase(),
+  get data(){return{stats,events,spins,draws,trades,randoms,rules:cfg.rules,rewards:cfg.rewards}}},get savHandle(){return savHandle},get badges(){return me?[...calc()[me.id].gyms].sort((a,b)=>a-b):[]},$,esc,fmt,store,DEX,slug,spr,sprPct,monName,monLabel,ownMons,isMine,calcStats,loadMD,get me(){return me},get mons(){return mons},get db(){return db},get online(){return online},get MD(){return MD}};
 }
 </script>
 <script src="sav.js?v=20261222g"></script>
@@ -1604,5 +1605,6 @@ window.LOCKE={get savHandle(){return savHandle},get badges(){return me?[...calc(
 <script src="teambuilder.js?v=20261222e"></script>
 <script src="ai-config.js?v=20261222b"></script>
 <script src="chatbot.js?v=20261222f"></script>
+<script src="abismo.js?v=20261222h"></script>
 </body>
 </html>
