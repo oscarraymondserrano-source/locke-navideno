@@ -17,7 +17,7 @@ const GEMINI_MODELS = ["gemini-3-flash", "gemini-flash-latest", "gemini-2.5-flas
 const LIMITS = { question: 600, turns: 8, turnChars: 4000, docs: 16, contextChars: 40000 };
 const RATE = { max: 30, windowMs: 10 * 60 * 1000 }; // por IP y por instancia del Worker
 
-const SYSTEM = `Eres la Pokédex del «Locke Navideño», un Nuzlocke entre amigos de Pokémon Negro Boundless 2 (romhack de Pokémon Negro 2 con Pokémon de todas las generaciones, megaevoluciones, formas regionales y cambios propios).
+const SYSTEM = `Te llamas Òscarin Chispin y eres un Raichu de Alola, el guía del «Locke Navideño», un Nuzlocke entre amigos de Pokémon Negro Boundless 2 (romhack de Pokémon Negro 2 con Pokémon de todas las generaciones, megaevoluciones, formas regionales y cambios propios).
 
 Respondes en español, de forma clara y directa, como un amigo que se sabe la wiki de memoria.
 
@@ -53,7 +53,7 @@ export default {
     const origin = request.headers.get("Origin") || "";
     const ok = ALLOWED_ORIGINS.includes(origin);
     if (request.method === "OPTIONS") return ok ? new Response(null, { status: 204, headers: cors(origin) }) : text("", 403);
-    if (request.method === "GET") return text("Pokédex de Boundless 2: funcionando.", 200, ok ? origin : "");
+    if (request.method === "GET") return text("Òscarin Chispin: funcionando.", 200, ok ? origin : "");
     if (request.method !== "POST") return text("Método no permitido", 405, ok ? origin : "");
     if (!ok) return text("Origen no permitido", 403);
     if (!env.GEMINI_API_KEY && !env.OPENAI_API_KEY && !env.ANTHROPIC_API_KEY) return text("Falta configurar la clave GEMINI_API_KEY en el Worker.", 500, origin);

@@ -309,9 +309,9 @@
 @media(max-width:600px){#cbBtn span{display:none}#cbBtn{padding:0 14px}#cbPanel{right:8px;left:8px;width:auto;bottom:78px;height:calc(100vh - 100px)}}`;
   document.head.insertAdjacentHTML('beforeend', '<style>' + css + '</style>');
   document.body.insertAdjacentHTML('beforeend', `
-<button id="cbBtn" type="button" aria-expanded="false" aria-controls="cbPanel" aria-label="Pregunta a Oscarin Chispin" class="hidden"><img class="cb-av" src="raichu-alola.png" width="56" height="56" alt=""><span>Pregunta a Oscarin Chispin</span></button>
+<button id="cbBtn" type="button" aria-expanded="false" aria-controls="cbPanel" aria-label="Pregunta a Òscarin Chispin" class="hidden"><img class="cb-av" src="raichu-alola.png" width="56" height="56" alt=""><span>Pregunta a Òscarin Chispin</span></button>
 <section id="cbPanel" class="hidden" role="dialog" aria-labelledby="cbTitle">
-  <header><img class="cb-av" src="raichu-alola.png" width="56" height="56" alt=""><h2 id="cbTitle">Oscarin Chispin</h2><button type="button" id="cbClose" aria-label="Cerrar">✕</button></header>
+  <header><img class="cb-av" src="raichu-alola.png" width="56" height="56" alt=""><h2 id="cbTitle">Òscarin Chispin</h2><button type="button" id="cbClose" aria-label="Cerrar">✕</button></header>
   <div id="cbLog" aria-live="polite"></div>
   <form id="cbForm" autocomplete="off"><input id="cbIn" maxlength="600" placeholder="Pregunta sobre Boundless 2…" aria-label="Tu pregunta"><button class="primary" type="submit">Enviar</button></form>
 </section>`);
@@ -329,8 +329,8 @@
     if (!v) return $('cbBtn').focus();
     $('cbIn').focus();
     if (started) return; started = true;
-    say(AI() ? '¡Hola! Soy <b>Oscarin Chispin</b>, tu guía de <b>Boundless 2</b> con <b>inteligencia artificial</b>. Pregúntame lo que quieras del romhack como se lo preguntarías a un amigo: respondo con la información de <a href="' + WIKI + '" target="_blank" rel="noopener">boundlessblack2wiki.com</a> y me acuerdo de lo que hablamos.'
-      : '¡Hola! Soy <b>Oscarin Chispin</b>, tu guía de <b>Boundless 2</b>. Respondo con la información de <a href="' + WIKI + '" target="_blank" rel="noopener">boundlessblack2wiki.com</a> (los datos están en inglés).', 'bot');
+    say(AI() ? '¡Hola! Soy <b>Òscarin Chispin</b>, tu guía de <b>Boundless 2</b> con <b>inteligencia artificial</b>. Pregúntame lo que quieras del romhack como se lo preguntarías a un amigo: respondo con la información de <a href="' + WIKI + '" target="_blank" rel="noopener">boundlessblack2wiki.com</a> y me acuerdo de lo que hablamos.'
+      : '¡Hola! Soy <b>Òscarin Chispin</b>, tu guía de <b>Boundless 2</b>. Respondo con la información de <a href="' + WIKI + '" target="_blank" rel="noopener">boundlessblack2wiki.com</a> (los datos están en inglés).', 'bot');
     const s = document.createElement('div'); s.className = 'cb-sug';
     s.innerHTML = SUG.map(t => `<button type="button">${esc(t)}</button>`).join('');
     s.addEventListener('click', e => { const b = e.target.closest('button'); if (b) ask(b.textContent); });
