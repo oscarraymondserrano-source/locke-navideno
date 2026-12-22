@@ -921,7 +921,9 @@ function captures(){const first=new Map();
   for(const m of mons)if(!first.has(monKey(m._id)))see(m._id,m.owner,m.at||Date.now());
   const n={};PLAYERS.forEach(p=>n[p.id]=0);for(const f of first.values())if(f.owner in n)n[f.owner]++;return n}
 function calc(){const r={};PLAYERS.forEach(p=>r[p.id]={pts:0,w:0,l:0,gyms:new Set()});
+  const dupPvp=e=>e.gymDraw==null&&events.some(o=>o!==e&&o.type==='pvp'&&o.gymDraw!=null&&o.winner===e.winner&&o.loser===e.loser&&Math.abs(o.at-e.at)<15*60e3);
   for(const e of events){
+    if(e.type==='pvp'&&dupPvp(e))continue;
     if(e.type==='pvp'){if(r[e.winner]){r[e.winner].pts+=1;r[e.winner].w++}if(r[e.loser])r[e.loser].l++}
     else if(e.type==='gym'&&r[e.player]&&GYM[e.result]){r[e.player].pts+=GYM[e.result].pts;if(e.result!=='wipe')r[e.player].gyms.add(e.gym)}
   }return r}
