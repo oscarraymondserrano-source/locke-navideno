@@ -374,6 +374,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
 
         <div class="card">
           <h3>Contadores</h3>
+          <p class="note" style="margin:0 0 10px">Las capturas se cuentan solas con los Pokémon que pasan por vuestra caja (partida conectada, Showdown o PKHeX).</p>
           <div id="cntWhoWrap"><label class="f" for="cntWho">Entrenador</label><select id="cntWho" style="margin-bottom:12px"></select></div>
           <div id="steppers"></div>
           <label class="f" for="team">Equipo actual / notas</label>
@@ -733,7 +734,7 @@ const DEX=["Bulbasaur", "Ivysaur", "Venusaur", "Charmander", "Charmeleon", "Char
 // Fuera del generador normal: legendarios, singulares y ultraentes (LEG) y las paradojas de nivel legendario
 const NOT_RANDOM=()=>new Set([...LEG,1009,1010,1020,1021,1022,1023]);
 const LEG=[144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493, 494, 638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 648, 649, 716, 717, 718, 719, 720, 721, 772, 773, 785, 786, 787, 788, 789, 790, 791, 792, 793, 794, 795, 796, 797, 798, 799, 800, 801, 802, 803, 804, 805, 806, 807, 808, 809, 888, 889, 890, 891, 892, 893, 894, 895, 896, 897, 898, 905, 1001, 1002, 1003, 1004, 1007, 1008, 1014, 1015, 1016, 1017, 1024, 1025];
-const CNT=[['deaths','Muertes'],['caught','Capturas']];
+const CNT=[['deaths','Muertes']];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P=id=>PLAYERS.find(p=>p.id===id);
@@ -908,19 +909,27 @@ function renderHist(){if(!$('v-historial').classList.contains('on'))return;
 }
 
 /* ---------- scoring ---------- */
+// capturas automáticas: cada Pokémon distinto que ha pasado por la caja de alguien (se cuenta una vez, para su primer dueño;
+// no baja si luego se libera o muere). La misma criatura en otra partida (intercambio en el juego) se reconoce por su PID e IVs.
+const monKey=id=>{const m=String(id).match(/^sav-[a-z0-9]+-(.+)$/);return m?'sav:'+m[1]:id};
+function captures(){const first=new Map();
+  const see=(id,owner,at)=>{const k=monKey(id),f=first.get(k);if(!f||at<f.at)first.set(k,{owner,at})};
+  for(const [id,x] of hlog)if(id.startsWith('cheat-')&&x.d&&x.d.m&&(x.d.k|0)===0)see(x.d.m,x.d.o,x.at||0);
+  for(const m of mons)if(!first.has(monKey(m._id)))see(m._id,m.owner,m.at||Date.now());
+  const n={};PLAYERS.forEach(p=>n[p.id]=0);for(const f of first.values())if(f.owner in n)n[f.owner]++;return n}
 function calc(){const r={};PLAYERS.forEach(p=>r[p.id]={pts:0,w:0,l:0,gyms:new Set()});
   for(const e of events){
     if(e.type==='pvp'){if(r[e.winner]){r[e.winner].pts+=1;r[e.winner].w++}if(r[e.loser])r[e.loser].l++}
     else if(e.type==='gym'&&r[e.player]&&GYM[e.result]){r[e.player].pts+=GYM[e.result].pts;if(e.result!=='wipe')r[e.player].gyms.add(e.gym)}
   }return r}
 function renderBoard(){
-  const c=calc();
+  const c=calc(),cap=captures();
   const r=PLAYERS.map(p=>({...p,s:stats[p.id],...c[p.id]})).sort((a,b)=>(b.pts-a.pts)||(b.gyms.size-a.gyms.size)||(a.s.deaths-b.s.deaths));
   $('tbody').innerHTML=r.map((p,i)=>`<tr>
     <td class="rank">${i+1}</td>
     <td><span class="chip" style="background:transparent;padding:0"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span>${p.s.team?`<div class="note">${esc(p.s.team)}</div>`:''}</td>
     <td class="hide-s"><div class="badges" aria-label="${p.gyms.size} medallas">${Array.from({length:8},(_,k)=>`<i class="${p.gyms.has(k+1)?'on':''}"></i>`).join('')}</div></td>
-    <td class="n">${p.w}V · ${p.l}D</td><td class="n">${p.s.deaths|0}</td><td class="n hide-s">${p.s.caught|0}</td><td class="n pts">${fmt(p.pts)}</td></tr>`).join('');
+    <td class="n">${p.w}V · ${p.l}D</td><td class="n">${p.s.deaths|0}</td><td class="n hide-s" title="Se cuenta sola con los Pokémon de su caja">${cap[p.id]|0}</td><td class="n pts">${fmt(p.pts)}</td></tr>`).join('');
   const order=[r[1],r[0],r[2],r[3]],h=[140,190,105,70],col=['#c0c8dc','#ffcb05','#d38b4a','#5a6890'],idx=[2,1,3,4];
   $('podium').innerHTML=order.map((p,k)=>`<div class="step">${k===1?'<svg class="hat"><use href="#hat"/></svg>':''}<svg class="ball" style="color:${p.color}"><use href="#pb"/></svg><div class="nm">${esc(p.name)}</div><div class="pt">${fmt(p.pts)} pts</div><div class="blk" style="height:${h[k]}px;background:${col[k]};color:#111"><b>${idx[k]}</b></div></div>`).join('');
   $('heroTitle').textContent=r[0].pts>0?`${r[0].name} lidera el Locke`:'Locke Navideño';
@@ -1572,11 +1581,11 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
   db.doc('config/rules').onSnapshot(s=>{cfg.rules=s.exists?s.data().list:null;renderRules()});
   db.doc('config/rewards').onSnapshot(s=>{cfg.rewards=s.exists?s.data().list:null;if(!spinning)drawWheel();renderLog();renderOdds()});
   db.collection('spins').onSnapshot(snap=>{srcReady.add('spins');spins=snap.docs.map(d=>({...d.data(),_id:d.id}));renderLog();renderOdds();renderGen();renderHist();syncLog()});
-  db.collection('mons').onSnapshot(snap=>{srcReady.add('mons');mons=snap.docs.map(d=>({...d.data(),_id:d.id}));renderBoxes();renderTrades();watchMons();renderCheats()});
+  db.collection('mons').onSnapshot(snap=>{srcReady.add('mons');mons=snap.docs.map(d=>({...d.data(),_id:d.id}));renderBoard();renderBoxes();renderTrades();watchMons();renderCheats()});
   db.doc('config/trampas').onSnapshot(s=>{chRev=s.exists?(s.data().ok||{}):{};renderCheats()});
   db.collection('trades').onSnapshot(snap=>{srcReady.add('trades');trades=snap.docs.map(d=>({...d.data(),_id:d.id}));renderTrades();renderHist();syncLog()});
   db.collection('randoms').onSnapshot(snap=>{srcReady.add('randoms');randoms=snap.docs.map(d=>d.data());renderGen();renderHist();syncLog()});
-  db.collection('log').onSnapshot(snap=>{hlog=new Map(snap.docs.map(d=>[d.id,d.data()]));logOk=true;renderHist();syncLog();watchMons();renderCheats()},()=>{logOk=false;renderHist();syncLog();renderCheats()});
+  db.collection('log').onSnapshot(snap=>{hlog=new Map(snap.docs.map(d=>[d.id,d.data()]));logOk=true;renderHist();syncLog();watchMons();renderCheats();renderBoard()},()=>{logOk=false;renderHist();syncLog();renderCheats()});
 })();
 }
 </script>
