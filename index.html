@@ -396,7 +396,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
   <section class="band">
     <div class="wrap">
       <h2>Combates tras cada gimnasio</h2>
-      <p class="note" style="margin:8px 0 20px;max-width:70ch">Al terminar cada gimnasio se sortea un orden aleatorio de los cuatro y dos enfrentamientos al azar. El sorteo es único: solo Òscar puede repetirlo. Marca al ganador de cada combate y suma su punto automáticamente.</p>
+      <p class="note" style="margin:8px 0 20px;max-width:70ch">Al terminar cada gimnasio se sortea un orden aleatorio de los cuatro y dos enfrentamientos al azar. Después, los dos ganadores combaten entre sí (final de ganadores) y los dos perdedores entre sí. El sorteo es único: solo Òscar puede repetirlo. Marca al ganador de cada combate y suma su punto automáticamente.</p>
       <div class="card sdbattle" id="sdBattle">
         <h3>⚔️ Combatir en Showdown</h3>
         <div class="sdb-grid">
@@ -953,10 +953,10 @@ $('addEv').addEventListener('click',async()=>{const m=$('evMsg');if(!me)return;
   else{const winner=$('pvpW').value,loser=$('pvpL').value;
     if(winner===loser){m.textContent='Ganador y perdedor no pueden ser el mismo.';return}
     if(!me.admin&&winner!==me.id&&loser!==me.id){m.textContent='Solo puedes registrar combates en los que hayas participado.';return}
-    ev={type:'pvp',winner,loser}}
+    ev={type:'pvp',winner,loser};const slot=drawSlot(winner,loser);if(slot)Object.assign(ev,slot)}
   ev.by=me.id;ev.at=at;const id=at+'-'+me.id;
   m.textContent='Guardando…';
-  try{await db.doc('events/'+id).set(ev);m.textContent='Registrado ✓'}catch(x){m.textContent='Error al guardar.'}
+  try{await db.doc('events/'+id).set(ev);m.textContent=ev.gymDraw?`Registrado ✓ (${MATCH_NAME[ev.match].toLowerCase()} del gimnasio ${ev.gymDraw})`:'Registrado ✓'}catch(x){m.textContent='Error al guardar.'}
 });
 function loadCnt(){if(!me)return;const id=me.admin?$('cntWho').value:me.id,s=stats[id];
   $('steppers').innerHTML=CNT.map(([k,l])=>`<div class="stp"><span>${l}</span><button type="button" data-k="${k}" data-d="-1" aria-label="Restar ${l}">−</button><output id="o-${k}">${s[k]|0}</output><button type="button" data-k="${k}" data-d="1" aria-label="Sumar ${l}">+</button></div>`).join('');
@@ -1055,14 +1055,23 @@ let draws={};
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const u=new Uint32Array(1);crypto.getRandomValues(u);const j=u[0]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const pchip=id=>{const p=P(id);return `<span class="dot" style="background:${p?.color}"></span>${esc(p?.name)}`};
 // Firestore no admite listas dentro de listas: cada combate se guarda como {a,b} y aquí se pasa a [a,b]
+// combates de un sorteo: ronda 1 (los 2 sorteados) y, cuando acaban, ronda 2: ganadores entre sí y perdedores entre sí
+const drawRes=(g,k)=>events.find(e=>e.type==='pvp'&&e.gymDraw===g&&e.match===k);
+function drawMatches(g){const d=draws['gym-'+g];if(!d)return [];const M=d.matches.slice(0,2);
+  const r=[0,1].map(k=>drawRes(g,k));
+  if(r[0]&&r[1]&&M.length===2)M.push([r[0].winner,r[1].winner],[r[0].loser,r[1].loser]);
+  return M}
+function drawSlot(a,b){for(let g=1;g<=8;g++){const M=drawMatches(g);for(let k=0;k<M.length;k++)if(M[k].includes(a)&&M[k].includes(b)&&!drawRes(g,k))return {gymDraw:g,match:k}}return null}
+const MATCH_NAME=['Combate 1','Combate 2','Final de ganadores','Combate de perdedores'];
 const normDraw=d=>({...d,matches:(d.matches||[]).map(m=>Array.isArray(m)?m:typeof m==='string'?m.split('|'):[m.a,m.b])});
 function renderDraws(){
   $('draws').innerHTML=Array.from({length:8},(_,i)=>{const g=i+1,d=draws['gym-'+g];
     let body;
     if(!d)body=`<p class="note">Sin sortear.</p>${me?`<button class="primary" data-draw="${g}">Sortear</button>`:''}`;
     else{body=`<div class="note">Orden</div><div class="order">${d.order.map((id,k)=>`<span><b>${k+1}.</b>${pchip(id)}</span>`).join('')}</div>`+
-      d.matches.map((m,k)=>{const ev=events.find(e=>e.type==='pvp'&&e.gymDraw===g&&e.match===k);
-        return `<div class="match"><div class="note">Combate ${k+1}</div><div class="vs">${[0,1].map(x=>`<button data-win="${g}|${k}|${x}" class="${ev&&ev.winner===m[x]?'win':''}" ${ev?'disabled':''}>${esc(P(m[x])?.name)}</button>`).join('<i>VS</i>')}</div>${ev?`<div class="note" style="margin-top:6px">Gana ${esc(P(ev.winner)?.name)} (+1)${ev.rp?` · <a href="${esc(ev.rp.url)}" target="_blank" rel="noopener">ver repetición ↗</a>`:''}</div>`:''}</div>`}).join('')+
+      drawMatches(g).map((m,k)=>{const ev=drawRes(g,k);
+        return `${k===2?'<div class="note" style="margin-top:10px"><b>Ronda 2</b></div>':''}<div class="match"><div class="note">${MATCH_NAME[k]||'Combate '+(k+1)}</div><div class="vs">${[0,1].map(x=>`<button data-win="${g}|${k}|${x}" class="${ev&&ev.winner===m[x]?'win':''}" ${ev?'disabled':''}>${esc(P(m[x])?.name)}</button>`).join('<i>VS</i>')}</div>${ev?`<div class="note" style="margin-top:6px">Gana ${esc(P(ev.winner)?.name)} (+1)${ev.rp?` · <a href="${esc(ev.rp.url)}" target="_blank" rel="noopener">ver repetición ↗</a>`:''}</div>`:''}</div>`}).join('')+
+      (drawMatches(g).length<4?'<p class="note" style="margin-top:8px">Cuando acaben los dos combates: los ganadores se enfrentan entre sí y los perdedores entre sí.</p>':'')+
       (me?.admin?`<button class="small" data-draw="${g}">Repetir sorteo</button>`:'')}
     return `<div class="card draw"><h3><svg width="24" height="24" style="color:var(--red)"><use href="#pb"/></svg>Gimnasio ${g}</h3>${body}</div>`}).join('');
 }
@@ -1072,7 +1081,7 @@ $('draws').addEventListener('click',async e=>{const b=e.target.closest('button')
     if(draws['gym-'+g]&&b.dataset.c!=='1'){b.dataset.c='1';b.textContent='¿Seguro? Pulsa otra vez';return}
     const order=shuffle(PLAYERS.map(p=>p.id)),pool=shuffle(order);
     const dd={gym:g,order,matches:[{a:pool[0],b:pool[1]},{a:pool[2],b:pool[3]}],by:me.id,at:Date.now()};try{await db.doc('draws/gym-'+g).set(dd);draws['gym-'+g]=normDraw(dd);renderDraws()}catch(x){b.textContent='Error'}}
-  else if(b.dataset.win){const[g,k,x]=b.dataset.win.split('|').map(Number),m=draws['gym-'+g].matches[k];
+  else if(b.dataset.win){const[g,k,x]=b.dataset.win.split('|').map(Number),m=drawMatches(g)[k];if(!m)return;
     if(!me.admin&&!m.includes(me.id)){b.textContent='Solo los que combaten';return}
     if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='¿Ganó '+P(m[x]).name+'?';return}
     const at=Date.now();try{await db.doc('events/'+at+'-'+me.id).set({type:'pvp',winner:m[x],loser:m[1-x],gymDraw:g,match:k,by:me.id,at})}catch(y){b.textContent='Error'}}
@@ -1134,14 +1143,12 @@ async function finishReplay(){const msg=$('rpMsg'),{id,R}=rpPending;
   const winner=who[wk],loser=who[wk==='p1'?'p2':'p1'];
   if(!me.admin&&winner!==me.id&&loser!==me.id){msg.textContent='Solo puedes registrar combates en los que hayas participado.';return}
   // ¿os tocaba un combate sorteado?
-  let gymDraw=null,match=null;
-  for(let g=1;g<=8&&gymDraw==null;g++){const d=draws['gym-'+g];if(!d)continue;
-    d.matches.forEach((m,k)=>{if(gymDraw==null&&m.includes(winner)&&m.includes(loser)&&!events.some(e=>e.type==='pvp'&&e.gymDraw===g&&e.match===k)){gymDraw=g;match=k}})}
+  const slot=drawSlot(winner,loser),gymDraw=slot?slot.gymDraw:null,match=slot?slot.match:null;
   const warn=[...replayWarnings(who.p1,R.side.p1.mons),...replayWarnings(who.p2,R.side.p2.mons)].slice(0,12);
   const at=Date.now(),ev={type:'pvp',winner,loser,by:me.id,at,rp:{id,url:'https://replay.pokemonshowdown.com/'+id,format:String(R.format).slice(0,60),warn}};
   if(gymDraw!=null){ev.gymDraw=gymDraw;ev.match=match}
   try{await db.doc('events/'+at+'-'+me.id).set(ev);upsert(events,{...ev,_id:at+'-'+me.id});rpPending=null;$('rpUrl').value='';
-    msg.innerHTML=`Registrado: gana <b>${esc(P(winner).name)}</b> a ${esc(P(loser).name)}${gymDraw!=null?` (combate ${match+1} del gimnasio ${gymDraw})`:''} ✓`+(warn.length?`<div class="rpwarn">⚠️ ${warn.map(esc).join('<br>⚠️ ')}<br>Queda anotado en Trampas.</div>`:'');
+    msg.innerHTML=`Registrado: gana <b>${esc(P(winner).name)}</b> a ${esc(P(loser).name)}${gymDraw!=null?` (${(MATCH_NAME[match]||'combate '+(match+1)).toLowerCase()} del gimnasio ${gymDraw})`:''} ✓`+(warn.length?`<div class="rpwarn">⚠️ ${warn.map(esc).join('<br>⚠️ ')}<br>Queda anotado en Trampas.</div>`:'');
     renderBoard();renderDraws();renderHist();renderCheats()}
   catch(x){msg.textContent='No se pudo guardar.'}}
 $('rpGo').addEventListener('click',registerReplay);
