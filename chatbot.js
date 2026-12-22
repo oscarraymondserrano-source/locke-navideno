@@ -233,17 +233,22 @@
 
   /* ---------- ayuda para montar equipos: caja, medallas y teambuilder del jugador ---------- */
   const GYMS = [['Cheren', 'aspertia'], ['Roxie', 'virbank'], ['Burgh', 'castelia'], ['Elesa', 'nimbasa'], ['Clay', 'driftveil'], ['Skyla', 'mistralton'], ['Drayden', 'opelucid'], ['Marlon', 'humilau']];
-  const GYM_ES = ['cheren|engobe|primer', 'roxie|hiedra|segundo', 'burgh|camus|porcelana|tercer', 'elesa|camila|mayolica|cuarto', 'clay|yakon|fayenza|quinto', 'skyla|gerania|loza|sexto', 'drayden|lirio|caolin|septimo', 'marlon|ciprian|oleaje|octavo'];
+  const GYM_ES = ['cheren|engobe|primero?', 'roxie|hiedra|hormigon|segundo', 'burgh|camus|porcelana|tercero?', 'elesa|camila|mayolica|cuarto', 'clay|yakon|fayenza|quinto', 'skyla|gerania|loza|sexto', 'drayden|lirio|caolin|septimo', 'marlon|ciprian|marga|octavo'];
+  const GYM_NAME = ['Cheren, Ciudad Engobe', 'Hiedra, Ciudad Hormigón', 'Camus, Ciudad Porcelana', 'Camila, Ciudad Mayólica', 'Yakón, Ciudad Fayenza', 'Gerania, Ciudad Loza', 'Lirio, Ciudad Caolín', 'Ciprián, Ciudad Marga'];
   let teamTurn = false;
+  // ¿hay que mandar la caja? Sí si habla de equipos, gimnasios, líderes o su caja, salvo que solo pida los datos de un entrenador («equipo de Cheren»)
   function wantsTeam(raw) {
-    const q = norm(raw);
-    if (/\b(teambuilder|mis? cajas?|la caja|mi equipo|mis pokemon)\b/.test(q)) return true;
-    if (teamTurn && /\b(cambi\w*|quit\w*|pon\w*|met\w*|sustitu\w*|otr[oa]s?|mejor\w*|en vez|y (si|contra|para))\b/.test(q)) return true;
-    return /\b(equipos?|gimnasios?|gym|gyms|lider(es)?|medallas?|pokemon)\b/.test(q) && /\b(haz\w*|hac\w+|mont\w*|arm\w*|cre[ao]\w*|ayud\w*|recom\w*|consej\w*|contra|venc\w*|gan\w*|derrot\w*|llev\w*|us[ao]\w*|prepar\w*|tengo|para (el|la|los|mi))\b/.test(q);
+    const q = norm(raw).trim(), mine = /\b(mi|mis|me|yo|tengo|nuestr[oa]s?|haz\w*|hac\w+|mont\w*|arm\w*|cre[ao]\w*|dame|ayud\w*|recom\w*|consej\w*|contra|para|venc\w*|gan\w*|derrot\w*|llev\w*|us[ao]\w*|prepar\w*)\b/.test(q);
+    if (!mine && /\b(equipos?|team|pokemon) (de|del|que (tiene|lleva|usa))\b/.test(q)) return false;
+    if (/\b(equipos?|equipazo|team|teambuilder|cajas?|gimnasios?|gyms?|medallas?|lider(es)?)\b/.test(q)) return true;
+    if (/\bmis? (poke\w*|bichos?)\b/.test(q) || (/\bpoke\w*\b/.test(q) && /\b(tengo|llevo|llevar|uso|usar|contra)\b/.test(q))) return true;
+    if (GYM_ES.some((r, i) => i && new RegExp('\\b(' + r.replace(/\|[^|]+$/, '') + ')\\b').test(q)) && mine) return true;
+    // siguiendo con el equipo: «el segundo», «hazlo», «cambia a Snorlax»…
+    return teamTurn && !/\b(donde|evoluciona\w*|hola|gracias)\b/.test(q) && (/^(si|vale|ok|venga|dale|adelante|hazlo|hazmelo|(y )?(el|la|al|para el|contra el) (primer|segund|tercer|cuart|quint|sext|septim|octav|siguiente|proxim|otr)\w*)\b/.test(q) || /\b(cambi\w*|quit\w*|pon\w*|met\w*|sustitu\w*|otr[oa]s?|mejor\w*|en vez|murio|muert[oa]s?|cayo|y (si|contra|para))\b/.test(q));
   }
   // líderes de los que habla la pregunta; si no dice cuál, el siguiente según las medallas
   function gymsFor(raw, prev) {
-    const q = norm(raw), find = s => GYM_ES.map((r, i) => new RegExp('\\b(' + r + ')\\b').test(s) || new RegExp('\\b' + GYMS[i][1] + '\\b').test(s) || new RegExp('\\b(gimnasio|gym|lider|medalla) (n |numero )?' + (i + 1) + '\\b').test(s) ? i : -1).filter(i => i >= 0);
+    const q = norm(raw), find = s => GYM_ES.map((r, i) => new RegExp('\\b(' + r + ')\\b').test(s) || new RegExp('\\b' + GYMS[i][1] + '\\b').test(s) || new RegExp('\\b(gimnasio|gym|lider|medalla) (n |numero )?' + (i + 1) + '\\b|\\b' + (i + 1) + '(o|er|do|to)? ?(gimnasio|gym|lider|medalla)\\b').test(s) ? i : -1).filter(i => i >= 0);
     const have = window.LOCKE ? LOCKE.badges : [], left = GYMS.map((g, i) => i).filter(i => !have.includes(i + 1));
     let l = find(q);
     if (!l.length && /\b(gimnasios|gyms|lideres|todos|que (me )?(quedan|faltan))\b/.test(q)) l = left;
@@ -296,7 +301,7 @@
       const first = [...leads.map(g => g.d), caps].filter(Boolean).map(d => ({t: d.n || d.t, u: d.u, x: d.x})), urls = new Set(first.map(d => d.u));
       ctx = [...first, ...retrieve(text, '').filter(d => !urls.has(d.u) && !(leads.length && /\bGym\b/.test(d.t))).slice(0, 3).map(d => ({...d, x: d.x.slice(0, 4000)}))];
       box = await BB2Team.forAI(leads.map(g => ({name: g.name, x: g.d.x}))).catch(() => null);
-      if (box && leads.length) box = 'Líder o líderes de esta consulta: ' + leads.map(g => g.name + ' (gimnasio ' + (g.i + 1) + ')').join(', ') + '\n' + box;
+      if (box && leads.length) box = 'Líder o líderes de esta consulta: ' + leads.map(g => g.name + ' (en español ' + GYM_NAME[g.i] + '; gimnasio ' + (g.i + 1) + ')').join(', ') + '\n' + box;
     } else ctx = retrieve(text, lastQ);
     const res = await fetch(AI(), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({q: text, history: history.slice(-8), ctx, ...(box ? {box} : {})})});
     if (!res.ok || !res.body) throw new Error((await res.text().catch(() => '')) || 'HTTP ' + res.status);
