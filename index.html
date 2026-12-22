@@ -682,10 +682,21 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
     <div class="wrap">
       <h2>Juegos</h2>
       <div class="seg gm-tabs" id="gmTabs" role="group" aria-label="Juego">
+        <button type="button" data-g="online" aria-pressed="false">🌐 Online</button>
         <button type="button" data-g="nevada" aria-pressed="true">🎁 Nevada de regalos</button>
         <button type="button" data-g="chess" aria-pressed="false">♞ Ajedrez</button>
         <button type="button" data-g="snake" aria-pressed="false">🐍 Serpiente</button>
         <button type="button" data-g="futbol" aria-pressed="false">⚽ Fútbol de cabezas</button>
+      </div>
+      <div class="gm-sec hidden" id="gs-online">
+        <h3>Jugar online entre vosotros</h3>
+        <p class="note" style="margin:8px 0 16px;max-width:70ch">Reta a un amigo y jugad cada uno desde su ordenador o móvil. En el ajedrez cada uno mueve cuando le toca (podéis dejarlo a medias y seguir otro día). En el fútbol tenéis que estar los dos a la vez; puede ir con algo de retraso. El que reta lleva blancas en el ajedrez y es el rojo en el fútbol.</p>
+        <div class="card" style="max-width:640px">
+          <div class="row" style="align-items:end"><div style="flex:1 1 160px"><label class="f" for="olWho">Retar a</label><select id="olWho"></select></div>
+            <button class="primary" id="olChess">♞ Ajedrez</button><button class="primary" id="olFb">⚽ Fútbol</button></div>
+          <div class="msg" id="olMsg"></div>
+          <h3 style="margin-top:16px">Tus partidas</h3><ul class="log" id="olList"></ul>
+        </div>
       </div>
       <div class="gm-sec" id="gs-nevada">
       <h3>Nevada de regalos</h3>
@@ -708,7 +719,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
         <div class="gm-wrap">
           <div><div class="chboard" id="chBoard"></div><p class="msg" id="chMsg" style="margin-top:8px"></p></div>
           <div class="stack-c gm-side">
-            <div class="card"><div class="row"><button class="primary" id="chCpu">Nueva vs Rudolf</button><button class="small" id="ch2p">Nueva a 2 jugadores</button></div></div>
+            <div class="card"><div class="row"><button class="primary" id="chCpu">Nueva vs Rudolf</button><button class="small" id="ch2p">Nueva a 2 jugadores</button><button class="small hidden" id="chResign">Rendirse</button></div><p class="note" style="margin:8px 0 0">Para jugar contra un amigo desde otro ordenador: pestaña 🌐 Online.</p></div>
             <div class="card"><h3>Contra Rudolf</h3><ol class="gm-rank" id="chRank"></ol></div>
           </div>
         </div>
@@ -732,6 +743,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
         <p class="note" style="margin:8px 0 16px;max-width:70ch">Partido de 90 segundos con una Poké Ball de balón: tu cabeza es el primer Pokémon de tu equipo. Remata de cabeza o chuta. Jugador 1 (rojo): A/D mover, W saltar, S o Espacio chutar. Jugador 2 (azul): flechas ← → mover, ↑ saltar, ↓ chutar. O juega contra Rudolf.</p>
         <div class="gm-board" style="flex:none;max-width:800px"><canvas id="fbCv" width="800" height="420" aria-label="Campo de fútbol"></canvas><div class="gm-over hidden" id="fbOver"></div></div>
         <div class="gm-pad" id="fbPad" style="max-width:800px"><button data-t="tL" aria-label="Izquierda">◀</button><button data-t="tR" aria-label="Derecha">▶</button><button data-t="tJ" aria-label="Saltar">⤒</button><button data-t="tK" aria-label="Chutar">👟</button></div>
+        <div class="msg" id="fbMsgOl"></div>
         <div class="row" style="margin-top:12px"><button class="primary" id="fbCpu">Jugar vs Rudolf</button><button class="small" id="fb2p">2 jugadores</button></div>
         <div class="card" style="margin-top:16px;max-width:520px"><h3>Contra Rudolf</h3><ol class="gm-rank" id="fbRank"></ol></div>
       </div>
@@ -1238,7 +1250,7 @@ $('gmTabs').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if
   document.querySelectorAll('#gmTabs [data-g]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
   document.querySelectorAll('.gm-sec').forEach(x=>x.classList.toggle('hidden',x.id!=='gs-'+b.dataset.g));window.BB2Games?.resume(b.dataset.g)});
 let arcade2={};
-window.BB2GamesAPI=({team:id=>{const L=ownMons(id).filter(m=>+m.species);return (L.some(m=>m.team)?L.filter(m=>m.team):L).map(m=>+m.species)},me:()=>me,name:id=>P(id)?.name||id,players:()=>PLAYERS,online:()=>online,esc,when,
+window.BB2GamesAPI=({db:()=>db,team:id=>{const L=ownMons(id).filter(m=>+m.species);return (L.some(m=>m.team)?L.filter(m=>m.team):L).map(m=>+m.species)},me:()=>me,name:id=>P(id)?.name||id,players:()=>PLAYERS,online:()=>online,esc,when,
   save:async(g,id,data)=>{if(!online)return;const n={...arcade2,[g]:{...(arcade2[g]||{}),[id]:data}};try{await db.doc('config/arcade2').set(n);arcade2=n;window.BB2Games.setRecords(n)}catch(x){}}});
 function gmTogglePause(){if(!gm)return;if(gm.paused){gm.paused=false;gm.run=true;gm.t=performance.now();$('gmPause').textContent='Pausa';requestAnimationFrame(gmLoop)}else gmPauseIf()}
 function gmRank(){const L=PLAYERS.filter(p=>arcade[p.id]).sort((a,b)=>arcade[b.id].s-arcade[a.id].s);
@@ -1712,7 +1724,7 @@ function showSpin(){const s=lastSpin;if(!s)return;const m=ownMons(s.giver).find(
     catch(x){msg.textContent='No se pudo pasar.'}});
 }
 
-function renderAll(){renderSdBattle();renderBoxes();renderTrades();renderGen();renderBoard();renderDraws();renderOdds();renderRules();renderLog();drawWheel();if(me){loadCnt();if(me.admin)renderPw()}}
+function renderAll(){window.BB2Games?.meChanged();renderSdBattle();renderBoxes();renderTrades();renderGen();renderBoard();renderDraws();renderOdds();renderRules();renderLog();drawWheel();if(me){loadCnt();if(me.admin)renderPw()}}
 
 /* ---------- db ---------- */
 // Fuera de Claude: usa Firebase Firestore con la configuración de firebase-config.js
@@ -1737,6 +1749,7 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
   db.doc('config/rewards').onSnapshot(s=>{cfg.rewards=s.exists?s.data().list:null;if(!spinning)drawWheel();renderLog();renderOdds()});
   db.collection('spins').onSnapshot(snap=>{srcReady.add('spins');spins=snap.docs.map(d=>({...d.data(),_id:d.id}));renderLog();renderOdds();renderGen();renderHist();syncLog()});
   db.collection('mons').onSnapshot(snap=>{srcReady.add('mons');mons=snap.docs.map(d=>({...d.data(),_id:d.id}));renderBoard();renderBoxes();renderTrades();watchMons();renderCheats()});
+  db.doc('config/online').onSnapshot(s=>window.BB2Games?.setLobby(s.exists?(s.data().games||{}):{}));
   db.doc('config/arcade2').onSnapshot(s=>{arcade2=s.exists?s.data():{};window.BB2Games?.setRecords(arcade2)});
   db.doc('config/arcade').onSnapshot(s=>{arcade=s.exists?(s.data().best||{}):{};gmRank()});
   db.doc('config/trampas').onSnapshot(s=>{chRev=s.exists?(s.data().ok||{}):{};renderCheats()});
@@ -1750,7 +1763,7 @@ window.LOCKE={admin:{PLAYERS,GYM,calc,rules,rewards,sgn,hash,shuffle,drawSlot,pa
 }
 </script>
 <script src="sav.js?v=20261222g"></script>
-<script src="games.js?v=20261222a"></script>
+<script src="games.js?v=20261222b"></script>
 <script src="sav-core.js?v=20261222g"></script>
 <script src="sav-edit.js?v=20261222g"></script>
 <script src="types.js?v=20261222c"></script>
