@@ -168,6 +168,9 @@ button.rainbow:disabled{background:#2a3863;animation:none}
 .okrev{opacity:.55}
 .sdbattle{margin-bottom:20px}.sdb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
 .rpwarn{margin-top:6px;font-size:13px;color:#f5c26b}
+.chatlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto}
+.chatlist li{max-width:80%;padding:8px 12px;border-radius:14px;background:#1c2748;align-self:flex-start;overflow-wrap:anywhere}
+.chatlist li.me{align-self:flex-end;background:#c0392b}.chatlist time{display:block;font-size:11px;opacity:.6;margin-top:2px}
 .privtag{display:inline-block;font-size:12px;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-bottom:6px}
 .moves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 12px;padding:0;list-style:none}
 .moves li{background:#0e1630;border-radius:8px;padding:6px 10px;font-size:14px}
@@ -298,6 +301,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
       <a href="#intercambios">Intercambios</a>
       <a href="#normas">Normas</a>
       <a href="#historial">Historial</a>
+      <a href="#mensajes" id="msgNav" class="hidden">Mensajes<span class="navbadge hidden" id="msgBadge"></span></a>
       <a href="#trampas">Trampas<span class="navbadge hidden" id="chBadge"></span></a>
       <a href="#tipos">Tipos</a>
       <a href="#descarga">Descarga</a>
@@ -638,6 +642,21 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
   </section>
 </div>
 
+<!-- MENSAJES (solo Òscar y Daniel) -->
+<div class="view" id="v-mensajes">
+  <section class="band">
+    <div class="wrap" style="max-width:720px">
+      <h2>Mensajes</h2>
+      <p class="note" style="margin:8px 0 20px" id="msgSub">Chat privado entre Òscar y Daniel.</p>
+      <div class="card">
+        <ul class="chatlist" id="msgList"></ul>
+        <div class="row" style="margin-top:12px"><input id="msgIn" maxlength="300" placeholder="Escribe un mensaje…" autocomplete="off" style="flex:1"><button class="primary" id="msgSend">Enviar</button></div>
+        <div class="msg" id="msgMsg"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
 <!-- TRAMPAS -->
 <div class="view" id="v-trampas">
   <section class="band">
@@ -791,9 +810,9 @@ $('loginForm').addEventListener('submit',async e=>{e.preventDefault();
   $('pw').value=$('pw2').value='';err.textContent='';login(pick);
 });
 function login(id){setTimeout(savResume,500);me=P(id);boxOwner=id;setTimeout(renderGen);store.set('rl-me',id+'|'+stats[id].pw);$('login').classList.add('hidden');renderMe();renderAll();if(me.admin)watchCreds()}
-$('logout').addEventListener('click',()=>{clearInterval(savTimer);savTimer=null;savHandle=null;savSay('');me=null;store.set('rl-me',null);showGames();$('login').classList.remove('hidden');$('pwCard').classList.add('hidden')});
+$('logout').addEventListener('click',()=>{clearInterval(savTimer);savTimer=null;savHandle=null;savSay('');me=null;store.set('rl-me',null);$('msgNav').classList.add('hidden');showGames();$('login').classList.remove('hidden');$('pwCard').classList.add('hidden')});
 function tryRemember(){if(me)return;const r=store.get('rl-me');if(!r)return;const[id,tag]=r.split('|');if(P(id)&&stats[id]?.pw&&stats[id].pw===tag)login(id);else store.set('rl-me',null)}
-function renderMe(){if(!me)return;
+function renderMe(){$('msgNav').classList.toggle('hidden',!canChat());if(location.hash==='#mensajes'&&!canChat())location.hash='clasificacion';renderChat();if(!me)return;
   $('meChip').innerHTML=`<span class="dot" style="background:${me.color}"></span>${esc(me.name)}${me.admin?' · admin':''}`;
   for(const id of['rewardsAdmin','rulesAdmin','pwCard'])$(id).classList.toggle('hidden',!me.admin);
   for(const id of['gymWhoWrap','cntWhoWrap'])$(id).classList.toggle('hidden',!me.admin);
@@ -802,12 +821,13 @@ function renderMe(){if(!me)return;
 }
 
 /* ---------- routing ---------- */
-const VIEWS=['clasificacion','combates','ruleta','cajas','editor','intercambios','normas','historial','trampas','tipos','descarga'];
+const VIEWS=['clasificacion','combates','ruleta','cajas','editor','intercambios','normas','historial','mensajes','trampas','tipos','descarga'];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'clasificacion';
   VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
   document.querySelectorAll('#nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(v==='historial')renderHist();
   if(v==='trampas')renderCheats();
+  if(v==='mensajes'){if(!canChat())location.hash='clasificacion';else{renderChat();markChatRead()}}
   if(v==='ruleta')requestAnimationFrame(drawWheel);
   if(v==='intercambios')requestAnimationFrame(()=>drawWheel2());
 }
@@ -1106,6 +1126,25 @@ $('draws').addEventListener('click',async e=>{const b=e.target.closest('button')
     if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='¿Ganó '+P(m[x]).name+'?';return}
     const at=Date.now();try{await db.doc('events/'+at+'-'+me.id).set({type:'pvp',winner:m[x],loser:m[1-x],gymDraw:g,match:k,by:me.id,at})}catch(y){b.textContent='Error'}}
 });
+
+/* ---------- Mensajes Òscar ⇄ Daniel ---------- */
+// Daniel escribe lo que quiera, pero lo que se envía siempre es la misma frase.
+const DANI_REPLY='Gracias amo Òscar, te quiero mucho ❤️';
+let chat=[];
+const canChat=()=>!!me&&(me.id==='oscar'||me.id==='daniel');
+function renderChat(){if(!canChat())return;const L=$('msgList');
+  $('msgSub').textContent=me.id==='oscar'?'Chat privado con Daniel.':'Chat privado con Òscar.';
+  L.innerHTML=chat.length?chat.map(m=>`<li class="${m.from===me.id?'me':''}">${esc(m.t)}<time>${esc(P(m.from)?.name||'')} · ${when(m.at)}</time></li>`).join(''):'<li class="note" style="background:none">Aún no hay mensajes.</li>';
+  L.scrollTop=L.scrollHeight;const unread=chat.filter(m=>m.from!==me.id&&m.at>(+store.get('rl-chat-'+me.id)||0)).length;
+  $('msgBadge').textContent=unread;$('msgBadge').classList.toggle('hidden',!unread||location.hash==='#mensajes')}
+function markChatRead(){if(!me)return;store.set('rl-chat-'+me.id,String(Date.now()));$('msgBadge').classList.add('hidden')}
+async function sendChat(){if(!canChat())return;const i=$('msgIn'),raw=i.value.trim();if(!raw)return;if(!online){$('msgMsg').textContent='Sin conexión.';return}
+  const t=me.id==='daniel'?DANI_REPLY:raw.slice(0,300),m={from:me.id,t,at:Date.now()};
+  const list=[...chat,m].slice(-200);$('msgSend').disabled=true;
+  try{await db.doc('config/chat-oscar-daniel').set({list,at:m.at});chat=list;i.value='';$('msgMsg').textContent='';renderChat();markChatRead()}
+  catch(x){$('msgMsg').textContent='No se pudo enviar.'}finally{$('msgSend').disabled=false}}
+$('msgSend').addEventListener('click',sendChat);
+$('msgIn').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
 
 /* ---------- Showdown ---------- */
 const toID=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -1592,6 +1631,7 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
   db.doc('config/rewards').onSnapshot(s=>{cfg.rewards=s.exists?s.data().list:null;if(!spinning)drawWheel();renderLog();renderOdds()});
   db.collection('spins').onSnapshot(snap=>{srcReady.add('spins');spins=snap.docs.map(d=>({...d.data(),_id:d.id}));renderLog();renderOdds();renderGen();renderHist();syncLog()});
   db.collection('mons').onSnapshot(snap=>{srcReady.add('mons');mons=snap.docs.map(d=>({...d.data(),_id:d.id}));renderBoard();renderBoxes();renderTrades();watchMons();renderCheats()});
+  db.doc('config/chat-oscar-daniel').onSnapshot(s=>{chat=s.exists?(s.data().list||[]):[];renderChat();if(location.hash==='#mensajes')markChatRead()});
   db.doc('config/trampas').onSnapshot(s=>{chRev=s.exists?(s.data().ok||{}):{};renderCheats()});
   db.collection('trades').onSnapshot(snap=>{srcReady.add('trades');trades=snap.docs.map(d=>({...d.data(),_id:d.id}));renderTrades();renderHist();syncLog()});
   db.collection('randoms').onSnapshot(snap=>{srcReady.add('randoms');randoms=snap.docs.map(d=>d.data());renderGen();renderHist();syncLog()});
