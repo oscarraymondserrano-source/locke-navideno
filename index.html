@@ -168,6 +168,17 @@ button.rainbow:disabled{background:#2a3863;animation:none}
 .okrev{opacity:.55}
 .sdbattle{margin-bottom:20px}.sdb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
 .rpwarn{margin-top:6px;font-size:13px;color:#f5c26b}
+.gm-tabs{flex-wrap:wrap;margin-bottom:20px}
+.chboard{display:grid;grid-template-columns:repeat(8,1fr);width:min(88vw,480px);aspect-ratio:1;border:4px solid #2a3a6a;border-radius:8px;overflow:hidden}
+.cq{all:unset;display:flex;align-items:center;justify-content:center;font-size:min(8.5vw,46px);line-height:1;cursor:pointer;position:relative}
+.cq.l{background:#e9f2ff}.cq.d{background:#5b7bb5}.cq.last{box-shadow:inset 0 0 0 100px rgba(255,203,5,.35)}.cq.sel{box-shadow:inset 0 0 0 4px #ffcb05}
+.cq.chk{box-shadow:inset 0 0 0 100px rgba(232,57,43,.55)}.cq.dot::after{content:"";width:28%;height:28%;border-radius:50%;background:rgba(17,17,17,.35)}.cq.cap{box-shadow:inset 0 0 0 4px rgba(232,57,43,.8)}
+.cq .pk{position:relative;width:92%;height:92%;display:block}.cq .pk i{position:absolute;inset:-6%;display:block}
+.cq .pk em{position:absolute;right:2px;bottom:0;font-style:normal;font-size:min(3.4vw,16px);line-height:1}
+.cq .pk.w::before,.cq .pk.b::before{content:"";position:absolute;left:18%;right:18%;bottom:4%;height:16%;border-radius:50%}
+.cq .pk.w::before{background:rgba(232,57,43,.75)}.cq .pk.b::before{background:rgba(20,10,40,.8)}
+.cq .pk.w em{color:#fff;text-shadow:0 0 2px #000}.cq .pk.b em{color:#111;text-shadow:0 0 2px #fff}
+.cq:focus-visible{outline:3px solid #ffcb05;outline-offset:-3px}
 .gm-wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
 .gm-board{position:relative;flex:0 1 300px;max-width:300px;width:100%}
 .gm-board canvas{width:100%;height:auto;display:block;background:#0b1226;border:3px solid #2a3a6a;border-radius:10px}
@@ -669,7 +680,15 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
 <div class="view" id="v-juego">
   <section class="band">
     <div class="wrap">
-      <h2>Nevada de regalos</h2>
+      <h2>Juegos</h2>
+      <div class="seg gm-tabs" id="gmTabs" role="group" aria-label="Juego">
+        <button type="button" data-g="nevada" aria-pressed="true">🎁 Nevada de regalos</button>
+        <button type="button" data-g="chess" aria-pressed="false">♞ Ajedrez</button>
+        <button type="button" data-g="snake" aria-pressed="false">🐍 Serpiente</button>
+        <button type="button" data-g="futbol" aria-pressed="false">⚽ Fútbol de cabezas</button>
+      </div>
+      <div class="gm-sec" id="gs-nevada">
+      <h3>Nevada de regalos</h3>
       <p class="note" style="margin:8px 0 20px;max-width:70ch">Caen paquetes de regalos de formas raras (de 3 a 5 cajas). Encájalos para completar filas: cada fila llena desaparece. Cuanto más rápido, más puntos. Teclas: ← → mover, ↑ o X girar, ↓ bajar, Espacio soltar, P pausa.</p>
       <div class="gm-wrap">
         <div class="gm-board"><canvas id="gmCv" width="300" height="600" aria-label="Tablero del juego"></canvas><div class="gm-over hidden" id="gmOver"></div></div>
@@ -681,6 +700,41 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
         </div>
       </div>
       <div class="gm-pad" id="gmPad"><button data-k="L" aria-label="Izquierda">◀</button><button data-k="R" aria-label="Girar">⟳</button><button data-k="D" aria-label="Bajar">▼</button><button data-k="H" aria-label="Soltar">⤓</button><button data-k="Rt" aria-label="Derecha">▶</button></div>
+      </div>
+
+      <div class="gm-sec hidden" id="gs-chess">
+        <h3>Ajedrez</h3>
+        <p class="note" style="margin:8px 0 16px;max-width:70ch">Las piezas son Pokémon: Pikachu peones, Rapidash caballos, Alakazam alfiles, Onix torres, Gardevoir dama y Charizard rey contra el equipo siniestro. Juega con el equipo de Pikachu contra Rudolf (la CPU) o contra un amigo en el mismo ordenador. Toca una pieza y luego la casilla. Los peones coronan en dama.</p>
+        <div class="gm-wrap">
+          <div><div class="chboard" id="chBoard"></div><p class="msg" id="chMsg" style="margin-top:8px"></p></div>
+          <div class="stack-c gm-side">
+            <div class="card"><div class="row"><button class="primary" id="chCpu">Nueva vs Rudolf</button><button class="small" id="ch2p">Nueva a 2 jugadores</button></div></div>
+            <div class="card"><h3>Contra Rudolf</h3><ol class="gm-rank" id="chRank"></ol></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="gm-sec hidden" id="gs-snake">
+        <h3>Serpiente (Ekans)</h3>
+        <p class="note" style="margin:8px 0 16px;max-width:70ch">Come Poké Balls para crecer, sin chocar con las paredes ni contigo. Cada vez va más rápida. Flechas o WASD para girar (en el móvil, desliza o usa los botones).</p>
+        <div class="gm-wrap">
+          <div class="gm-board" style="flex-basis:420px;max-width:420px"><canvas id="snCv" width="400" height="400" aria-label="Tablero de la serpiente"></canvas><div class="gm-over hidden" id="snOver"></div></div>
+          <div class="stack-c gm-side">
+            <div class="card"><div class="gm-stats"><div><span class="note">Puntos</span><b id="snScore">0</b></div></div><div class="row" style="margin-top:10px"><button class="primary" id="snStart">Jugar</button></div></div>
+            <div class="card"><h3>Récords</h3><ol class="gm-rank" id="snRank"></ol></div>
+          </div>
+        </div>
+        <div class="gm-pad" id="snPad"><button data-d="-1,0" aria-label="Izquierda">◀</button><button data-d="0,-1" aria-label="Arriba">▲</button><button data-d="0,1" aria-label="Abajo">▼</button><button data-d="1,0" aria-label="Derecha">▶</button></div>
+      </div>
+
+      <div class="gm-sec hidden" id="gs-futbol">
+        <h3>Fútbol de cabezas</h3>
+        <p class="note" style="margin:8px 0 16px;max-width:70ch">Partido de 90 segundos con una Poké Ball de balón: tu cabeza es el primer Pokémon de tu equipo. Remata de cabeza o chuta. Jugador 1 (rojo): A/D mover, W saltar, S o Espacio chutar. Jugador 2 (azul): flechas ← → mover, ↑ saltar, ↓ chutar. O juega contra Rudolf.</p>
+        <div class="gm-board" style="flex:none;max-width:800px"><canvas id="fbCv" width="800" height="420" aria-label="Campo de fútbol"></canvas><div class="gm-over hidden" id="fbOver"></div></div>
+        <div class="gm-pad" id="fbPad" style="max-width:800px"><button data-t="tL" aria-label="Izquierda">◀</button><button data-t="tR" aria-label="Derecha">▶</button><button data-t="tJ" aria-label="Saltar">⤒</button><button data-t="tK" aria-label="Chutar">👟</button></div>
+        <div class="row" style="margin-top:12px"><button class="primary" id="fbCpu">Jugar vs Rudolf</button><button class="small" id="fb2p">2 jugadores</button></div>
+        <div class="card" style="margin-top:16px;max-width:520px"><h3>Contra Rudolf</h3><ol class="gm-rank" id="fbRank"></ol></div>
+      </div>
     </div>
   </section>
 </div>
@@ -1179,14 +1233,20 @@ async function gmEnd(){gm.run=false;gmDraw();const sc=gm.score,mine=me&&arcade[m
   if(me&&online&&sc>0&&(!mine||sc>mine.s)){rec='<p>🎉 ¡Nuevo récord tuyo!</p>';const best={...arcade,[me.id]:{s:sc,at:Date.now()}};try{await db.doc('config/arcade').set({best});arcade=best;gmRank()}catch(x){}}
   $('gmOver').innerHTML=`<h3 style="margin:0">Fin de la partida</h3><p style="margin:0">${sc} puntos · ${gm.lines} filas</p>${rec}${me?'':'<p class="note">Entra con tu nombre para guardar récords.</p>'}<button class="primary" id="gmAgain">Otra vez</button>`;
   $('gmOver').classList.remove('hidden');$('gmAgain').addEventListener('click',gmStart)}
-function gmPauseIf(){if(gm&&gm.run&&!gm.paused){gm.paused=true;gm.run=false;$('gmPause').textContent='Seguir'}}
+function gmPauseIf(){if(gm&&gm.run&&!gm.paused){gm.paused=true;gm.run=false;$('gmPause').textContent='Seguir'}window.BB2Games?.pauseAll()}
+$('gmTabs').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;gmPauseIf();
+  document.querySelectorAll('#gmTabs [data-g]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+  document.querySelectorAll('.gm-sec').forEach(x=>x.classList.toggle('hidden',x.id!=='gs-'+b.dataset.g));window.BB2Games?.resume(b.dataset.g)});
+let arcade2={};
+window.BB2GamesAPI=({team:id=>{const L=ownMons(id).filter(m=>+m.species);return (L.some(m=>m.team)?L.filter(m=>m.team):L).map(m=>+m.species)},me:()=>me,name:id=>P(id)?.name||id,players:()=>PLAYERS,online:()=>online,esc,when,
+  save:async(g,id,data)=>{if(!online)return;const n={...arcade2,[g]:{...(arcade2[g]||{}),[id]:data}};try{await db.doc('config/arcade2').set(n);arcade2=n;window.BB2Games.setRecords(n)}catch(x){}}});
 function gmTogglePause(){if(!gm)return;if(gm.paused){gm.paused=false;gm.run=true;gm.t=performance.now();$('gmPause').textContent='Pausa';requestAnimationFrame(gmLoop)}else gmPauseIf()}
 function gmRank(){const L=PLAYERS.filter(p=>arcade[p.id]).sort((a,b)=>arcade[b.id].s-arcade[a.id].s);
   $('gmRank').innerHTML=L.length?L.map(p=>`<li><b>${esc(p.name)}</b> · ${arcade[p.id].s} pts <span class="note">${when(arcade[p.id].at)}</span></li>`).join(''):'<li class="note" style="list-style:none;margin-left:-22px">Nadie ha jugado aún.</li>'}
 $('gmStart').addEventListener('click',()=>{gmStart();$('gmCv').scrollIntoView({block:'nearest'})});
 $('gmPause').addEventListener('click',gmTogglePause);
 $('gmPad').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)gmMove(b.dataset.k)});
-addEventListener('keydown',e=>{if(location.hash!=='#juego'||!gm||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
+addEventListener('keydown',e=>{if(location.hash!=='#juego'||!gm||document.querySelector('#gmTabs [aria-pressed="true"]')?.dataset.g!=='nevada'||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
   const k={ArrowLeft:'L',ArrowRight:'Rt',ArrowDown:'D',ArrowUp:'R',x:'R',X:'R',' ':'H'}[e.key];
   if(e.key==='p'||e.key==='P'){gmTogglePause();e.preventDefault();return}
   if(k&&gm.run){gmMove(k);e.preventDefault()}});
@@ -1677,6 +1737,7 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
   db.doc('config/rewards').onSnapshot(s=>{cfg.rewards=s.exists?s.data().list:null;if(!spinning)drawWheel();renderLog();renderOdds()});
   db.collection('spins').onSnapshot(snap=>{srcReady.add('spins');spins=snap.docs.map(d=>({...d.data(),_id:d.id}));renderLog();renderOdds();renderGen();renderHist();syncLog()});
   db.collection('mons').onSnapshot(snap=>{srcReady.add('mons');mons=snap.docs.map(d=>({...d.data(),_id:d.id}));renderBoard();renderBoxes();renderTrades();watchMons();renderCheats()});
+  db.doc('config/arcade2').onSnapshot(s=>{arcade2=s.exists?s.data():{};window.BB2Games?.setRecords(arcade2)});
   db.doc('config/arcade').onSnapshot(s=>{arcade=s.exists?(s.data().best||{}):{};gmRank()});
   db.doc('config/trampas').onSnapshot(s=>{chRev=s.exists?(s.data().ok||{}):{};renderCheats()});
   db.collection('trades').onSnapshot(snap=>{srcReady.add('trades');trades=snap.docs.map(d=>({...d.data(),_id:d.id}));renderTrades();renderHist();syncLog()});
@@ -1689,6 +1750,7 @@ window.LOCKE={admin:{PLAYERS,GYM,calc,rules,rewards,sgn,hash,shuffle,drawSlot,pa
 }
 </script>
 <script src="sav.js?v=20261222g"></script>
+<script src="games.js?v=20261222a"></script>
 <script src="sav-core.js?v=20261222g"></script>
 <script src="sav-edit.js?v=20261222g"></script>
 <script src="types.js?v=20261222c"></script>
