@@ -177,6 +177,24 @@ button.rainbow:disabled{background:#2a3863;animation:none}
 .dmp{width:82%;height:82%;border-radius:50%;position:relative;display:block;box-shadow:0 3px 0 rgba(0,0,0,.45)}.dmp.w{background:#e8392b}.dmp.b{background:#ffcb05}
 .dmp i{position:absolute;inset:-10%;display:block}.dmp.k::after{content:"👑";position:absolute;top:-22%;left:50%;transform:translateX(-50%);font-size:min(4vw,20px)}
 .cq.can{box-shadow:inset 0 0 0 3px #2bd47a}
+.mg-grid{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:4px;width:min(92vw,calc(var(--n)*58px));background:#2a3a6a;padding:6px;border-radius:12px}
+.mg-grid.green{background:#14532d}.mg-grid.sea{background:#0c3b6e;width:min(44vw,360px)}
+.mgc{all:unset;aspect-ratio:1;background:#0b1226;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px;position:relative}
+.mg-grid.green .mgc{background:#1f7a45}.mg-grid.sea .mgc{background:#1565a8}.mgc.ship{background:#6b7a90!important}.mgc:disabled{cursor:default}
+.mgc.hint::after{content:"";width:24%;height:24%;border-radius:50%;background:rgba(255,255,255,.45)}.mgc:focus-visible{outline:3px solid #ffcb05}
+.mgs{display:block;width:100%;height:100%}.mgs.p1{filter:drop-shadow(0 0 2px #e8392b) drop-shadow(0 0 2px #e8392b)}.mgs.p2{filter:drop-shadow(0 0 2px #ffcb05) drop-shadow(0 0 2px #ffcb05)}
+.disc{width:86%;height:86%;border-radius:50%;display:block;overflow:hidden}.disc.p1{background:#e8392b}.disc.p2{background:#ffcb05}
+.bsw{display:flex;gap:16px;flex-wrap:wrap}.fap{gap:12px}.mgbig{display:flex;flex-direction:column;align-items:center;width:110px;padding:8px}.mgbig .mgs{width:80px;height:80px}
+.dots{display:inline-flex;flex-direction:column;background:#0b1226;padding:14px;border-radius:12px}.drow{display:flex;align-items:center}
+.dot{width:12px;height:12px;border-radius:50%;background:#f4f4f4;flex:none}.ln{all:unset;cursor:pointer;background:rgba(255,255,255,.08);flex:none}
+.ln.h{width:min(15vw,62px);height:12px}.ln.v{width:12px;height:min(15vw,62px)}.ln:hover:not(:disabled){background:rgba(255,255,255,.35)}.ln.on.p1{background:#e8392b}.ln.on.p2{background:#ffcb05}.ln:disabled{cursor:default}
+.box{width:min(15vw,62px);height:min(15vw,62px);display:block}
+.t48board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(90vw,400px);padding:10px;background:#1b2b5a;border-radius:14px;touch-action:none}
+.t48c{aspect-ratio:1;border-radius:10px;background:#0b1226;position:relative;display:flex;align-items:flex-end;justify-content:flex-end;overflow:hidden}
+.t48c i{position:absolute;inset:4%;display:block}.t48c b{position:relative;font-family:Rubik,sans-serif;font-weight:700;font-size:18px;padding:2px 6px;background:rgba(0,0,0,.55);border-radius:6px;margin:4px}
+.t48c.v0{background:#e9f2ff}.t48c.v1{background:#ffe08a}.t48c.v2{background:#ffcb05}.t48c.v3{background:#f9b4d0}.t48c.v4{background:#f48fb1}.t48c.v5{background:#b39ddb}
+.t48c.v6{background:#80cbc4}.t48c.v7{background:#5fd0ff}.t48c.v8{background:#e8392b}.t48c.v9{background:#1f8a55}.t48c.v10{background:#ffd700;box-shadow:0 0 16px #ffd700}
+.t48c.pop{animation:t48pop .18s}@keyframes t48pop{from{transform:scale(.5)}to{transform:none}}@media (prefers-reduced-motion:reduce){.t48c.pop{animation:none}}
 .gm-tabs{flex-wrap:wrap;margin-bottom:20px}
 .chboard{display:grid;grid-template-columns:repeat(8,1fr);width:min(88vw,480px);aspect-ratio:1;border:4px solid #2a3a6a;border-radius:8px;overflow:hidden}
 .cq{all:unset;display:flex;align-items:center;justify-content:center;font-size:min(8.5vw,46px);line-height:1;cursor:pointer;position:relative}
@@ -696,6 +714,8 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
         <button type="button" data-g="chess" aria-pressed="false">♞ Ajedrez</button>
         <button type="button" data-g="c4" aria-pressed="false">🔴 4 en raya</button>
         <button type="button" data-g="damas" aria-pressed="false">⛀ Damas</button>
+        <button type="button" data-g="mas" aria-pressed="false">🎲 Más juegos</button>
+        <button type="button" data-g="t48" aria-pressed="false">🔢 2048</button>
         <button type="button" data-g="snake" aria-pressed="false">🐍 Serpiente</button>
         <button type="button" data-g="futbol" aria-pressed="false">⚽ Fútbol de cabezas</button>
       </div>
@@ -704,7 +724,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
         <p class="note" style="margin:8px 0 16px;max-width:70ch">Reta a un amigo y jugad cada uno desde su ordenador o móvil. En el ajedrez cada uno mueve cuando le toca (podéis dejarlo a medias y seguir otro día). En el fútbol tenéis que estar los dos a la vez; puede ir con algo de retraso. El que reta lleva blancas en el ajedrez y es el rojo en el fútbol.</p>
         <div class="card" style="max-width:640px">
           <div class="row" style="align-items:end"><div style="flex:1 1 160px"><label class="f" for="olWho">Retar a</label><select id="olWho"></select></div>
-            <button class="primary" id="olChess">♞ Ajedrez</button><button class="primary" id="olC4">🔴 4 en raya</button><button class="primary" id="olDm">⛀ Damas</button><button class="primary" id="olFb">⚽ Fútbol</button></div>
+            <div style="flex:1 1 200px"><label class="f" for="olGame">Juego</label><select id="olGame"></select></div><button class="primary" id="olGo">Retar</button></div>
           <div class="msg" id="olMsg"></div>
           <h3 style="margin-top:16px">Tus partidas</h3><ul class="log" id="olList"></ul>
         </div>
@@ -757,6 +777,21 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
             <div class="card"><h3>Contra Rudolf</h3><ol class="gm-rank" id="dmRank"></ol></div>
           </div>
         </div>
+      </div>
+      <div class="gm-sec hidden" id="gs-mas">
+        <h3>Más juegos</h3>
+        <div class="row" style="align-items:end;margin:8px 0 6px"><div style="flex:0 1 260px"><label class="f" for="mgSel">Juego</label><select id="mgSel"></select></div>
+          <button class="primary" id="mgCpu">Nueva vs Rudolf</button><button class="small" id="mg2p">2 jugadores aquí</button></div>
+        <p class="note" id="mgHelp" style="max-width:70ch"></p><p class="note">Para jugar contra un amigo desde otro ordenador: 🌐 Online → elige el juego y reta.</p>
+        <div class="gm-wrap"><div><p class="msg" id="mgMsg"></p><div id="mgBox"></div></div>
+          <div class="stack-c gm-side"><div class="card"><h3>Contra Rudolf (todos)</h3><ol class="gm-rank" id="mgRank"></ol></div></div></div>
+      </div>
+      <div class="gm-sec hidden" id="gs-t48">
+        <h3>2048 Pokémon</h3>
+        <p class="note" style="margin:8px 0 16px;max-width:70ch">Desliza (o flechas/WASD) para mover todas las fichas. Dos iguales se juntan y evolucionan: Pichu → Pikachu → Raichu → Togepi → … hasta llegar a 2048.</p>
+        <div class="gm-wrap"><div><div class="t48board" id="t48Board"></div><p class="msg" id="t48Msg" style="margin-top:8px"></p></div>
+          <div class="stack-c gm-side"><div class="card"><div class="gm-stats"><div><span class="note">Puntos</span><b id="t48Score">0</b></div></div><div class="row" style="margin-top:10px"><button class="primary" id="t48New">Nueva partida</button></div></div>
+            <div class="card"><h3>Récords</h3><ol class="gm-rank" id="t48Rank"></ol></div></div></div>
       </div>
       <div class="gm-sec hidden" id="gs-snake">
         <h3>Serpiente (Ekans)</h3>
@@ -1796,7 +1831,7 @@ window.LOCKE={admin:{PLAYERS,GYM,calc,rules,rewards,sgn,hash,shuffle,drawSlot,pa
 }
 </script>
 <script src="sav.js?v=20261222g"></script>
-<script src="games.js?v=20261222d"></script>
+<script src="games.js?v=20261222e"></script>
 <script src="sav-core.js?v=20261222g"></script>
 <script src="sav-edit.js?v=20261222g"></script>
 <script src="types.js?v=20261222c"></script>
