@@ -79,9 +79,9 @@
   async function save(okMsg) {
     render();
     const list = clean(teams);
-    if (localOnly) { store.set(key(), JSON.stringify(list)); say((okMsg ? okMsg + ' ' : '') + 'Guardado solo en este navegador.'); return; }
-    try { await X.db.doc('config/equipos-' + user).set({list, at: Date.now()}); say(okMsg || 'Guardado ✓'); }
-    catch (e) { say('No se pudo guardar el equipo. Comprueba la conexión.'); }
+    if (localOnly) { store.set(key(), JSON.stringify(list)); say((okMsg ? okMsg + ' ' : '') + 'Guardado solo en este navegador.'); return true; }
+    try { await X.db.doc('config/equipos-' + user).set({list, at: Date.now()}); say(okMsg || 'Guardado ✓'); return true; }
+    catch (e) { say('No se pudo guardar el equipo. Comprueba la conexión.'); return false; }
   }
   function addTeam(name, ids) {
     if (teams.length >= 30) { say('Has llegado al máximo de 30 equipos.'); return null; }
@@ -91,8 +91,9 @@
 
   // tipo y categoría de los movimientos, de los datos de la wiki
   const mk = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
-  async function loadMoves() {
-    if (MV || mvFail) return;
+  let mvLoad = null;
+  const loadMoves = () => mvLoad || (mvLoad = fetchMoves());
+  async function fetchMoves() {
     try {
       const j = await (await fetch('wiki-kb.json')).json(), m = new Map();
       for (const d of j.docs) if (d.k === 'moves') { const [t, c] = d.x.split(' · '); if (T.includes(t.toLowerCase())) m.set(mk(d.n || d.t), {t: t.toLowerCase(), c}); }
@@ -214,5 +215,68 @@
   });
 
   // se repinta cuando cambian las cajas o se entra con otro jugador
-  window.BB2Team = {render};
+  /* ---------- para el chat (chatbot.js) ---------- */
+  const waitReady = async ms => { watch(); for (let t = 0; !ready && t < ms; t += 100) await new Promise(r => setTimeout(r, 100)); return ready; };
+  const NAT = ['Hardy','Lonely','Brave','Adamant','Naughty','Bold','Docile','Relaxed','Impish','Lax','Timid','Hasty','Serious','Jolly','Naive','Modest','Mild','Quiet','Bashful','Rash','Calm','Gentle','Sassy','Careful','Quirky'];
+  // Pokémon del líder, leídos de su página de la wiki
+  function foes(x) {
+    const l = x.split('\n'), out = [];
+    for (let i = 1; i < l.length; i++) {
+      const ts = l[i].toLowerCase().split(' ');
+      if (ts.length > 2 || !ts.every(t => T.includes(t))) { const f = out[out.length - 1]; if (!f) continue;
+        let m; if (m = l[i].match(/^Moves: (.+)/)) f.moves = m[1].split(', '); else if (m = l[i].match(/^Level: Lv (\d+)/)) f.lv = +m[1]; else if (m = l[i].match(/^Abilities: (.+)/)) f.ab = m[1].split(' · '); continue; }
+      out.push({name: l[i - 1], types: ts, moves: [], ab: [], lv: 0});
+    }
+    // la página repite el equipo para el modo Challenge: se juntan los repetidos con todos sus movimientos
+    const by = new Map();
+    for (const f of out) { const o = by.get(f.name); if (o) o.moves = [...new Set([...o.moves, ...f.moves])]; else by.set(f.name, f); }
+    return [...by.values()];
+  }
+  const attacks = ms => ms.map(n => ({n, ...(MV?.get(mk(n)) || {})})).filter(a => a.t && a.c !== 'Status');
+  // mejor golpe de m contra f y golpe más peligroso de f contra m
+  function duel(m, f) {
+    const ab = f.ab.length === 1 && ABIL[slug(f.ab[0])];
+    const hit = attacks(m.sd?.moves || []).map(a => ({n: a.n, x: f.types.reduce((v, d) => v * eff(a.t, d), 1) * (ab && a.t in ab ? ab[a.t] : 1)})).sort((a, b) => b.x - a.x)[0];
+    const get = attacks(f.moves).map(a => ({n: a.n, x: taken(a.t, m)})).sort((a, b) => b.x - a.x)[0];
+    let s = 0; if (hit) s += hit.x >= 4 ? 3 : hit.x >= 2 ? 2 : hit.x < 1 ? -1 : 0; if (get) s += get.x >= 4 ? -3 : get.x >= 2 ? -2 : get.x < 1 ? 1 : 0;
+    return {f, hit, get, s};
+  }
+  // texto con las medallas, la caja y los equipos del jugador; leads = [{name, x}] líderes a los que se enfrenta
+  async function forAI(leads) {
+    if (!X.me) return null;
+    await Promise.all([loadMD().catch(() => {}), loadMoves(), waitReady(3000)]);
+    const own = ownMons(X.me.id), L = leads.map(l => ({name: l.name, foes: foes(l.x)})), out = [];
+    out.push('Jugador: ' + X.me.name, 'Medallas registradas en la web: ' + (X.badges.length ? X.badges.join(', ') + ' (' + X.badges.length + ' de 8)' : 'ninguna'));
+    for (const t of teams) out.push('Equipo guardado en el teambuilder «' + t.name + '»: ' + (t.mons.map(mon).filter(Boolean).map(m => '#' + m.slot + ' ' + monName(m)).join(', ') || 'vacío'));
+    if (!own.length) return [...out, 'Caja: vacía'].join('\n');
+    const rows = own.map(m => {
+      const sd = m.sd, r = row(m), nat = sd?.nature ?? m.nature, p = ['#' + m.slot + ' ' + monName(m) + (m.formName && m.formName !== monName(m) ? ' (' + m.formName + ')' : ''), typesOf(m).map(t => ES[t]).join('/') || 'tipo desconocido', 'Nv ' + (m.level || '?')];
+      if (sd) { p.push(sd.ability || 'sin habilidad', sd.item || 'sin objeto'); if (nat != null) p.push(NAT[nat]); if (r) p.push('PS/Atq/Def/AtE/DfE/Vel ' + calcStats(r[1], sd).join('/')); p.push('mov: ' + ((sd.moves || []).join(', ') || 'ninguno')); } else p.push('sin datos de movimientos');
+      if (m.team) p.push('va en el equipo de la partida');
+      let score = 0;
+      for (const l of L) { const d = l.foes.map(f => duel(m, f)), s = d.reduce((a, x) => a + x.s, 0); score += s;
+        if (L.length > 2) { p.push(l.name + ' ' + (s > 0 ? '+' : '') + s); continue; }
+        const g = d.filter(x => x.hit?.x >= 2).map(x => x.f.name + ' ×' + x.hit.x + ' con ' + x.hit.n), b = d.filter(x => x.get?.x >= 2).map(x => x.f.name + ' ×' + x.get.x + ' con ' + x.get.n), ok = d.filter(x => x.get && x.get.x < 1).map(x => x.f.name);
+        p.push('contra ' + l.name + ': puntos ' + (s > 0 ? '+' : '') + s + '; pega fuerte a ' + (g.join(', ') || 'nadie') + '; sufre con ' + (b.join(', ') || 'nadie') + (ok.length ? '; aguanta bien a ' + ok.join(', ') : '')); }
+      if (L.length > 2) p.push('TOTAL ' + (score > 0 ? '+' : '') + score);
+      return {score, t: p.join(' | ')};
+    });
+    if (L.length) rows.sort((a, b) => b.score - a.score);
+    out.push('Caja (' + own.length + ' Pokémon' + (L.length ? ', ordenada: el primero es el que más ventaja tiene contra ' + L.map(l => l.name).join(', ') : '') + '):');
+    let left = 22000 - out.join('\n').length, n = 0;
+    for (const r of rows) { if (r.t.length + 1 > left) break; left -= r.t.length + 1; out.push(r.t); n++; }
+    if (n < rows.length) out.push('(hay ' + (rows.length - n) + ' Pokémon más que no caben aquí)');
+    return out.join('\n');
+  }
+  // huecos de la caja → Pokémon del jugador (sin repetir, máximo 6)
+  const pick = slots => { const own = X.me ? ownMons(X.me.id) : []; return [...new Set(slots)].map(s => own.find(m => m.slot === s)).filter(Boolean).slice(0, MAX); };
+  async function create(name, ids) {
+    if (!X.me || !await waitReady(5000)) return 'No he podido cargar tus equipos. Prueba en un rato.';
+    ids = ids.filter(mon); if (!ids.length) return 'Esos Pokémon ya no están en tu caja.';
+    const before = cur, t = addTeam(String(name || '').trim().slice(0, 30) || nextName(), ids); if (!t) return 'Has llegado al máximo de 30 equipos: borra alguno.';
+    if (await save('Equipo guardado.')) return '';
+    teams = teams.filter(x => x !== t); cur = before; render(); return 'No se ha podido guardar. Comprueba la conexión.';
+  }
+  const open = () => { location.hash = 'cajas'; $('cajaTabs').querySelector('[data-tb="1"]').click(); };
+  window.BB2Team = {render, forAI, pick: s => pick(s).map(m => ({id: m._id, name: monName(m), level: m.level, html: m.species ? spr(m.species, .5) : ''})), create, open};
 })();

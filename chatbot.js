@@ -231,6 +231,44 @@
     return ctx;
   }
 
+  /* ---------- ayuda para montar equipos: caja, medallas y teambuilder del jugador ---------- */
+  const GYMS = [['Cheren', 'aspertia'], ['Roxie', 'virbank'], ['Burgh', 'castelia'], ['Elesa', 'nimbasa'], ['Clay', 'driftveil'], ['Skyla', 'mistralton'], ['Drayden', 'opelucid'], ['Marlon', 'humilau']];
+  const GYM_ES = ['cheren|engobe|primer', 'roxie|hiedra|segundo', 'burgh|camus|porcelana|tercer', 'elesa|camila|mayolica|cuarto', 'clay|yakon|fayenza|quinto', 'skyla|gerania|loza|sexto', 'drayden|lirio|caolin|septimo', 'marlon|ciprian|oleaje|octavo'];
+  let teamTurn = false;
+  function wantsTeam(raw) {
+    const q = norm(raw);
+    if (/\b(teambuilder|mis? cajas?|la caja|mi equipo|mis pokemon)\b/.test(q)) return true;
+    if (teamTurn && /\b(cambi\w*|quit\w*|pon\w*|met\w*|sustitu\w*|otr[oa]s?|mejor\w*|en vez|y (si|contra|para))\b/.test(q)) return true;
+    return /\b(equipos?|gimnasios?|gym|gyms|lider(es)?|medallas?|pokemon)\b/.test(q) && /\b(haz\w*|hac\w+|mont\w*|arm\w*|cre[ao]\w*|ayud\w*|recom\w*|consej\w*|contra|venc\w*|gan\w*|derrot\w*|llev\w*|us[ao]\w*|prepar\w*|tengo|para (el|la|los|mi))\b/.test(q);
+  }
+  // líderes de los que habla la pregunta; si no dice cuál, el siguiente según las medallas
+  function gymsFor(raw, prev) {
+    const q = norm(raw), find = s => GYM_ES.map((r, i) => new RegExp('\\b(' + r + ')\\b').test(s) || new RegExp('\\b' + GYMS[i][1] + '\\b').test(s) || new RegExp('\\b(gimnasio|gym|lider|medalla) (n |numero )?' + (i + 1) + '\\b').test(s) ? i : -1).filter(i => i >= 0);
+    const have = window.LOCKE ? LOCKE.badges : [], left = GYMS.map((g, i) => i).filter(i => !have.includes(i + 1));
+    let l = find(q);
+    if (!l.length && /\b(gimnasios|gyms|lideres|todos|que (me )?(quedan|faltan))\b/.test(q)) l = left;
+    if (!l.length && prev && !/\b(siguiente|proximo)\b/.test(q)) l = find(norm(prev));
+    if (!l.length && left.length) l = [have.length ? (Math.max(...have) < 8 ? Math.max(...have) : left[0]) : 0];
+    return l.map(i => ({i, name: GYMS[i][0], d: KB.docs.find(d => d.u === '/battles/leader-' + GYMS[i][0].toLowerCase() + '-' + GYMS[i][1] + '-gym/')})).filter(g => g.d);
+  }
+  const TEAM_TAG = /\[\[\s*EQUIPO\s*:\s*([^|\]]*)\|([^\]]*)\]\]/i;
+  const noTag = s => s.replace(/\[\[[\s\S]*$/, '').trimEnd();
+  function teamCard(out, div) {
+    const m = out.match(TEAM_TAG); if (!m || !window.BB2Team) return;
+    const list = BB2Team.pick((m[2].match(/\d+/g) || []).map(Number)); if (!list.length) return;
+    const name = m[1].trim() || 'Equipo de Òscarin', box = document.createElement('div'); box.className = 'cb-team';
+    box.innerHTML = '<b>' + esc(name) + '</b><div class="cb-tm">' + list.map(p => '<span>' + p.html + esc(p.name) + '<small>Nv. ' + esc(p.level || '—') + '</small></span>').join('') + '</div><button type="button" class="primary small">Guardar en el Teambuilder</button><div class="cb-tip" role="status"></div>';
+    const b = box.querySelector('button'), tip = box.querySelector('.cb-tip');
+    b.addEventListener('click', async () => {
+      if (b.dataset.ok) { open(false); BB2Team.open(); return; }
+      b.disabled = true; tip.textContent = 'Guardando…';
+      const err = await BB2Team.create(name, list.map(p => p.id)); b.disabled = false;
+      if (err) { tip.textContent = err; return; }
+      b.dataset.ok = '1'; b.textContent = 'Ver en el Teambuilder'; tip.textContent = '¡Guardado, senpai! :3';
+    });
+    div.appendChild(box);
+  }
+
   // Markdown sencillo y seguro (negrita, cursiva, listas, enlaces http)
   function md(t) {
     const inline = s => esc(s)
@@ -250,19 +288,32 @@
 
   const AI = () => (window.BB2_AI_URL || '').trim();
   const history = []; let lastQ = '';
-  async function askAI(text, div) {
-    const ctx = retrieve(text, lastQ);
-    const res = await fetch(AI(), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({q: text, history: history.slice(-8), ctx})});
+  async function askAI(text, div, again) {
+    let ctx, box;
+    const team = window.BB2Team && window.LOCKE?.me && wantsTeam(text);
+    if (team) {
+      const leads = gymsFor(text, teamTurn ? lastQ : ''), caps = KB.docs.find(d => d.u === '/guides/level-caps/');
+      const first = [...leads.map(g => g.d), caps].filter(Boolean).map(d => ({t: d.n || d.t, u: d.u, x: d.x})), urls = new Set(first.map(d => d.u));
+      ctx = [...first, ...retrieve(text, '').filter(d => !urls.has(d.u) && !(leads.length && /\bGym\b/.test(d.t))).slice(0, 3).map(d => ({...d, x: d.x.slice(0, 4000)}))];
+      box = await BB2Team.forAI(leads.map(g => ({name: g.name, x: g.d.x}))).catch(() => null);
+      if (box && leads.length) box = 'Líder o líderes de esta consulta: ' + leads.map(g => g.name + ' (gimnasio ' + (g.i + 1) + ')').join(', ') + '\n' + box;
+    } else ctx = retrieve(text, lastQ);
+    const res = await fetch(AI(), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({q: text, history: history.slice(-8), ctx, ...(box ? {box} : {})})});
     if (!res.ok || !res.body) throw new Error((await res.text().catch(() => '')) || 'HTTP ' + res.status);
     const reader = res.body.getReader(), dec = new TextDecoder(); let out = '', first = true;
     for (;;) {
       const {done, value} = await reader.read(); if (done) break;
       out += dec.decode(value, {stream: true});
       if (first && out.trim()) { first = false; div.classList.remove('cb-wait'); }
-      if (!first) { div.innerHTML = md(out); log.scrollTop = Math.max(log.scrollTop, div.offsetTop - log.offsetTop - 8 - (div.offsetHeight > log.clientHeight ? 0 : log.clientHeight - div.offsetHeight)); }
+      if (!first) { div.innerHTML = md(noTag(out)); log.scrollTop = Math.max(log.scrollTop, div.offsetTop - log.offsetTop - 8 - (div.offsetHeight > log.clientHeight ? 0 : log.clientHeight - div.offsetHeight)); }
     }
     out = out.trim(); if (!out) throw new Error('vacío');
-    div.innerHTML = md(out);
+    // aviso del Worker (IA saturada…): se reintenta una vez y no entra en la conversación
+    if (out.startsWith('⚠️')) {
+      if (again || !/no está disponible|saturad/.test(out)) { div.innerHTML = md(out); return; }
+      div.textContent = 'Pensando'; div.classList.add('cb-wait'); await new Promise(r => setTimeout(r, 2500)); return askAI(text, div, true);
+    }
+    div.innerHTML = md(noTag(out)); if (box) teamCard(out, div); teamTurn = !!box;
     const links = ctx.filter(d => !/^Wild encounters/.test(d.t)).slice(0, 4);
     if (links.length) div.insertAdjacentHTML('beforeend', '<div class="cb-links">' + links.map(d => `<a href="${WIKI + d.u}" target="_blank" rel="noopener">${esc(d.t)} ↗</a>`).join('') + '</div>');
     history.push({role: 'user', content: text}, {role: 'assistant', content: out.slice(0, 4000)}); lastQ = text;
@@ -302,6 +353,9 @@
 .cb-wait::after{content:'';animation:cbdots 1.2s steps(4) infinite}@keyframes cbdots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 .cb-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .cb-links a{font-size:13px;background:#0e1630;border-radius:999px;padding:4px 10px;text-decoration:none}
+.cb-team{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#0e1630}
+.cb-tm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.cb-tm span{display:flex;flex-direction:column;align-items:center;text-align:center;font-size:13px}.cb-tm small{color:var(--soft)}
 .cb-sug{display:flex;flex-wrap:wrap;gap:6px}
 .cb-sug button{min-height:34px;font-size:13px;padding:0 10px;background:#0e1630;border:1px solid var(--line);font-weight:500}
 #cbForm{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
@@ -322,7 +376,7 @@
     if (links && links.length) div.insertAdjacentHTML('beforeend', '<div class="cb-links">' + links.map(d => `<a href="${WIKI + d.u}" target="_blank" rel="noopener">${esc(d.n || d.t)} ↗</a>`).join('') + '</div>');
     log.appendChild(div); log.scrollTop = who === 'bot' ? div.offsetTop - log.offsetTop - 8 : log.scrollHeight; return div;
   }
-  const SUG = ['¿Dónde capturo a Riolu?', 'Niveles máximos', 'Equipo de Cheren', '¿Cómo evoluciona Eevee?', '¿Qué hay en la ruta 19?', 'Megapiedras'];
+  const SUG = ['Hazme un equipo para el próximo gimnasio', '¿Dónde capturo a Riolu?', 'Niveles máximos', 'Equipo de Cheren', '¿Cómo evoluciona Eevee?', '¿Qué hay en la ruta 19?', 'Megapiedras'];
   let started = false;
   function open(v) {
     $('cbPanel').classList.toggle('hidden', !v); $('cbBtn').setAttribute('aria-expanded', v);

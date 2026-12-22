@@ -1588,13 +1588,13 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
   db.collection('log').onSnapshot(snap=>{hlog=new Map(snap.docs.map(d=>[d.id,d.data()]));logOk=true;renderHist();syncLog();watchMons();renderCheats();renderBoard()},()=>{logOk=false;renderHist();syncLog();renderCheats()});
 })();
 // lo que necesita teambuilder.js
-window.LOCKE={$,esc,fmt,store,DEX,slug,spr,sprPct,monName,monLabel,ownMons,isMine,calcStats,loadMD,get me(){return me},get mons(){return mons},get db(){return db},get online(){return online},get MD(){return MD}};
+window.LOCKE={get badges(){return me?[...calc()[me.id].gyms].sort((a,b)=>a-b):[]},$,esc,fmt,store,DEX,slug,spr,sprPct,monName,monLabel,ownMons,isMine,calcStats,loadMD,get me(){return me},get mons(){return mons},get db(){return db},get online(){return online},get MD(){return MD}};
 }
 </script>
 <script src="sav.js?v=20261222b"></script>
 <script src="types.js?v=20261222c"></script>
-<script src="teambuilder.js?v=20261222c"></script>
+<script src="teambuilder.js?v=20261222e"></script>
 <script src="ai-config.js?v=20261222b"></script>
-<script src="chatbot.js?v=20261222d"></script>
+<script src="chatbot.js?v=20261222e"></script>
 </body>
 </html>
