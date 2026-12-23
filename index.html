@@ -733,7 +733,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
       </div>
       <div class="gm-sec hidden" id="gs-online">
         <h3>Jugar online entre vosotros</h3>
-        <p class="note" style="margin:8px 0 16px;max-width:70ch">Reta a un amigo y jugad cada uno desde su ordenador o móvil. En el ajedrez cada uno mueve cuando le toca (podéis dejarlo a medias y seguir otro día). En el fútbol tenéis que estar los dos a la vez; puede ir con algo de retraso. El que reta lleva blancas en el ajedrez y es el rojo en el fútbol.</p>
+        <p class="note" style="margin:8px 0 16px;max-width:70ch">Reta a un amigo y jugad cada uno desde su ordenador o móvil. En el ajedrez cada uno mueve cuando le toca (podéis dejarlo a medias y seguir otro día). En el fútbol y en el duelo de Nevada tenéis que estar los dos a la vez; puede ir con algo de retraso. En la Nevada, cada fila que completas le sube filas de basura al otro: pierde el primero que se llena. El que reta lleva blancas en el ajedrez y es el rojo en el fútbol.</p>
         <div class="card" style="max-width:640px">
           <div class="row" style="align-items:end"><div style="flex:1 1 160px"><label class="f" for="olWho">Retar a</label><select id="olWho"></select></div>
             <div style="flex:1 1 200px"><label class="f" for="olGame">Juego</label><select id="olGame"></select></div><button class="primary" id="olGo">Retar</button></div>
@@ -750,6 +750,10 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
           <div class="card"><div class="note">Siguiente</div><canvas id="gmNext" width="120" height="120"></canvas>
             <div class="gm-stats"><div><span class="note">Puntos</span><b id="gmScore">0</b></div><div><span class="note">Filas</span><b id="gmLines">0</b></div><div><span class="note">Nivel</span><b id="gmLevel">1</b></div></div>
             <div class="row" style="margin-top:10px"><button class="primary" id="gmStart">Jugar</button><button class="small" id="gmPause">Pausa</button></div></div>
+          <div class="card hidden" id="nvOl"><h3 id="nvTitle">Duelo online</h3><p class="note" id="nvMsg" style="margin:0 0 10px">Esperando al otro jugador…</p>
+            <div class="row" style="align-items:flex-start;gap:14px"><canvas id="nvCv" width="120" height="240" aria-label="Tablero del rival" style="background:#0b1226;border:2px solid #2a3a6a;border-radius:8px"></canvas>
+            <div class="gm-stats" style="flex-direction:column;margin:0"><div><span class="note">Puntos rival</span><b id="nvScore">0</b></div><div><span class="note">Filas rival</span><b id="nvLines">0</b></div><div><span class="note">Te llegan</span><b id="nvPend">0</b></div></div></div>
+            <button class="small" id="nvQuit" style="margin-top:12px">Rendirse</button></div>
           <div class="card"><h3>Récords</h3><ol class="gm-rank" id="gmRank"></ol></div>
         </div>
       </div>
@@ -1298,11 +1302,12 @@ function gmFits(c,px,py){return c.every(([x,y])=>{const X=px+x,Y=py+y;return X>=
 function gmSpawn(){const p=gm.next;gm.next=gmPiece();gm.p={...p,x:Math.floor((GW-gmW(p.c))/2),y:-1};if(!gmFits(gm.p.c,gm.p.x,gm.p.y+1)){gmEnd();return}gm.p.y=0;gmDrawNext()}
 function gmStart(){gm={b:Array.from({length:GH},()=>Array(GW).fill(null)),score:0,lines:0,level:1,next:gmPiece(),run:true,t:0,acc:0};gmSpawn();$('gmOver').classList.add('hidden');$('gmPause').textContent='Pausa';gmStats();gm.t=performance.now();requestAnimationFrame(gmLoop)}
 const gmSpeed=()=>Math.max(70,800*Math.pow(.85,gm.level-1));
-function gmLoop(now){if(!gm||!gm.run)return;gm.acc+=now-gm.t;gm.t=now;while(gm.acc>=gmSpeed()){gm.acc-=gmSpeed();gmStep();if(!gm.run)break}gmDraw();if(gm.run)requestAnimationFrame(gmLoop)}
+function gmLoop(now){if(!gm||!gm.run)return;gm.acc+=Math.min(now-gm.t,1000);gm.t=now;while(gm.acc>=gmSpeed()){gm.acc-=gmSpeed();gmStep();if(!gm.run)break}gmDraw();if(gm.run)requestAnimationFrame(gmLoop)}
 function gmStep(){const p=gm.p;if(gmFits(p.c,p.x,p.y+1)){p.y++;return}gmLock()}
 function gmLock(){const p=gm.p;for(const [x,y] of p.c){if(p.y+y<0){gmEnd();return}gm.b[p.y+y][p.x+x]=p.col}
   let n=0;for(let y=GH-1;y>=0;y--)if(gm.b[y].every(Boolean)){gm.b.splice(y,1);gm.b.unshift(Array(GW).fill(null));n++;y++}
   if(n){gm.lines+=n;gm.score+=[0,100,300,500,800,1200][Math.min(n,5)]*gm.level;gm.level=1+Math.floor(gm.lines/10)}
+  if(gm.ol&&!nvAfterLock(n))return;
   gmStats();gmSpawn()}
 function gmMove(k){if(!gm||!gm.run||gm.paused)return;const p=gm.p;
   if(k==='L'&&gmFits(p.c,p.x-1,p.y))p.x--;
@@ -1321,20 +1326,60 @@ function gmDraw(){const cv=$('gmCv'),c=cv.getContext('2d'),s=cv.width/GW;c.clear
 function gmDrawNext(){const cv=$('gmNext'),c=cv.getContext('2d'),s=22,q=gm.next;c.clearRect(0,0,cv.width,cv.height);
   const w=gmW(q.c),h=Math.max(...q.c.map(v=>v[1]))+1;q.c.forEach(([x,y])=>gmBox(c,(cv.width-w*s)/2+x*s,(cv.height-h*s)/2+y*s,s,q.col))}
 function gmStats(){$('gmScore').textContent=gm.score;$('gmLines').textContent=gm.lines;$('gmLevel').textContent=gm.level}
-async function gmEnd(){gm.run=false;gmDraw();const sc=gm.score,mine=me&&arcade[me.id];let rec='';
+async function gmEnd(){if(gm.ol){nvLose();return}gm.run=false;gmDraw();const sc=gm.score,mine=me&&arcade[me.id];let rec='';
   if(me&&online&&sc>0&&(!mine||sc>mine.s)){rec='<p>🎉 ¡Nuevo récord tuyo!</p>';const best={...arcade,[me.id]:{s:sc,at:Date.now()}};try{await db.doc('config/arcade').set({best});arcade=best;gmRank()}catch(x){}}
   $('gmOver').innerHTML=`<h3 style="margin:0">Fin de la partida</h3><p style="margin:0">${sc} puntos · ${gm.lines} filas</p>${rec}${me?'':'<p class="note">Entra con tu nombre para guardar récords.</p>'}<button class="primary" id="gmAgain">Otra vez</button>`;
   $('gmOver').classList.remove('hidden');$('gmAgain').addEventListener('click',gmStart)}
-function gmPauseIf(){if(gm&&gm.run&&!gm.paused){gm.paused=true;gm.run=false;$('gmPause').textContent='Seguir'}window.BB2Games?.pauseAll()}
+function gmPauseIf(){if(gm&&gm.run&&!gm.paused&&!gm.ol){gm.paused=true;gm.run=false;$('gmPause').textContent='Seguir'}window.BB2Games?.pauseAll()}
 $('gmTabs').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;gmPauseIf();
   document.querySelectorAll('#gmTabs [data-g]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
   document.querySelectorAll('.gm-sec').forEach(x=>x.classList.toggle('hidden',x.id!=='gs-'+b.dataset.g));window.BB2Games?.resume(b.dataset.g)});
 let arcade2={};
 window.BB2GamesAPI=({db:()=>db,team:id=>{const L=ownMons(id).filter(m=>+m.species);return (L.some(m=>m.team)?L.filter(m=>m.team):L).map(m=>+m.species)},me:()=>me,name:id=>P(id)?.name||id,players:()=>PLAYERS,online:()=>online,esc,when,
   save:async(g,id,data)=>{if(!online)return;const n={...arcade2,[g]:{...(arcade2[g]||{}),[id]:data}};try{await db.doc('config/arcade2').set(n);arcade2=n;window.BB2Games.setRecords(n)}catch(x){}}});
-function gmTogglePause(){if(!gm)return;if(gm.paused){gm.paused=false;gm.run=true;gm.t=performance.now();$('gmPause').textContent='Pausa';requestAnimationFrame(gmLoop)}else gmPauseIf()}
+function gmTogglePause(){if(!gm||gm.ol)return;if(gm.paused){gm.paused=false;gm.run=true;gm.t=performance.now();$('gmPause').textContent='Pausa';requestAnimationFrame(gmLoop)}else gmPauseIf()}
 function gmRank(){const L=PLAYERS.filter(p=>arcade[p.id]).sort((a,b)=>arcade[b.id].s-arcade[a.id].s);
   $('gmRank').innerHTML=L.length?L.map(p=>`<li><b>${esc(p.name)}</b> · ${arcade[p.id].s} pts <span class="note">${when(arcade[p.id].at)}</span></li>`).join(''):'<li class="note" style="list-style:none;margin-left:-22px">Nadie ha jugado aún.</li>'}
+/* ---------- Nevada online: duelo en directo ----------
+   Cada jugador escribe su tablero en config/onlnv-<partida>-<jugador> y lee el del rival.
+   Las filas que completas mandan filas de basura al rival; pierde el primero que se llena. */
+const NVG='#5a6480',NVC=[...GCOL,NVG],NVSEND=[0,0,1,2,4,5];
+let NV=null;
+const nvDoc=id=>db.doc(`config/onlnv-${NV.gid}-${id}`);
+function nvBoard(){if(!gm)return'';let t='';for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const c=gm.b[y][x];t+=c?String(NVC.indexOf(c)):'.'}
+  if(gm.p&&gm.run)gm.p.c.forEach(([x,y])=>{const Y=gm.p.y+y,X=gm.p.x+x;if(Y>=0&&Y<GH){const i=Y*GW+X;t=t.slice(0,i)+NVC.indexOf(gm.p.col)+t.slice(i+1)}});return t}
+function nvPush(extra){if(!NV)return;const d={ready:true,b:nvBoard(),sc:gm?.score|0,ln:gm?.lines|0,sent:NV.sent,over:!!NV.over,at:Date.now(),...extra};
+  const k=d.b+d.sc+d.sent+d.over;if(!extra&&k===NV.last&&Date.now()-NV.lastAt<4000)return;NV.last=k;NV.lastAt=Date.now();nvDoc(me.id).set(d).catch(()=>{})}
+function nvDrawOpp(){const o=NV?.opp,cv=$('nvCv'),c=cv.getContext('2d'),s=cv.width/GW;c.clearRect(0,0,cv.width,cv.height);if(!o||!o.b)return;
+  for(let i=0;i<o.b.length;i++){const v=o.b[i];if(v!=='.')gmBox(c,(i%GW)*s,Math.floor(i/GW)*s,s,NVC[+v]||NVG)}
+  $('nvScore').textContent=o.sc|0;$('nvLines').textContent=o.ln|0}
+function nvAfterLock(n){let out=NVSEND[Math.min(n,5)];const cut=Math.min(out,NV.pend);NV.pend-=cut;out-=cut;NV.sent+=out;
+  if(NV.pend>0){const k=Math.min(NV.pend,8);NV.pend-=k;const hole=Math.floor(Math.random()*GW);
+    for(let i=0;i<k;i++){if(gm.b[0].some(Boolean)){nvLose();return false}gm.b.shift();gm.b.push(Array.from({length:GW},(_,x)=>x===hole?null:NVG))}}
+  $('nvPend').textContent=NV.pend;nvPush();return true}
+function nvOver(html){gm.run=false;gmDraw();$('gmOver').innerHTML=html;$('gmOver').classList.remove('hidden');$('gmStart').classList.remove('hidden');$('gmPause').classList.remove('hidden')}
+async function nvFinish(winner){const G=window.BB2Games?.onl,x=G?.get(NV.gid);if(x&&x.st!=='done')try{await G.set(NV.gid,{...x,st:'done',res:`Gana ${P(winner)?.name||winner} (Nevada)`,at:Date.now()})}catch(e){}
+  NV.unsub?.();clearInterval(NV.tick);NV.done=true}
+function nvLose(){if(!NV||NV.over)return;NV.over=true;nvPush({over:true});
+  nvOver(`<h3 style="margin:0">Te has llenado</h3><p style="margin:0">Gana ${esc(P(NV.opid)?.name||'')}. Tú: ${gm.score} puntos.</p>`);$('nvMsg').textContent='Partida terminada.';nvFinish(NV.opid)}
+function nvWin(){if(!NV||NV.over||NV.done)return;NV.over=true;nvPush();
+  nvOver(`<h3 style="margin:0">¡Ganas tú! 🎉</h3><p style="margin:0">${esc(P(NV.opid)?.name||'')} se ha llenado. Tú: ${gm?.score|0} puntos.</p>`);$('nvMsg').textContent='Partida terminada.';nvFinish(me.id)}
+function nvBegin(){let n=3;$('nvMsg').textContent=`Empieza en ${n}…`;const t=setInterval(()=>{n--;if(n>0){$('nvMsg').textContent=`Empieza en ${n}…`;return}clearInterval(t);if(!NV||NV.over)return;
+  gmStart();gm.ol=true;NV.started=true;NV.recv=NV.opp?.sent|0;$('nvMsg').textContent=`Contra ${P(NV.opid)?.name||''}. Las filas que completas le llegan como basura.`;nvPush();$('gmCv').scrollIntoView({block:'nearest'})},1000)}
+window.NevadaOnline=(gid,x)=>{if(!me||!online)return;nvStop();const opid=x.a===me.id?x.b:x.a;
+  NV={gid,opid,sent:0,recv:0,pend:0,over:false,started:false,opp:null,last:'',lastAt:0,seen:Date.now()};
+  if(gm){gm.run=false;gm.ol=false}gm=null;gmDraw();$('gmOver').classList.add('hidden');
+  $('nvOl').classList.remove('hidden');$('gmStart').classList.add('hidden');$('gmPause').classList.add('hidden');
+  $('nvTitle').textContent='Duelo contra '+(P(opid)?.name||opid);$('nvMsg').textContent=`Esperando a ${P(opid)?.name||''}… tiene que abrir la partida desde Online.`;$('nvPend').textContent=0;nvDrawOpp();
+  nvPush({ready:true,b:'',sc:0,ln:0,sent:0,over:false});
+  NV.unsub=nvDoc(opid).onSnapshot(s=>{if(!NV||NV.gid!==gid)return;const d=s.data();if(!d)return;NV.opp=d;NV.seen=Date.now();nvDrawOpp();
+    if(d.ready&&!NV.started&&!NV.counting){NV.counting=true;nvBegin()}
+    if(NV.started&&(d.sent|0)>NV.recv){NV.pend+=(d.sent|0)-NV.recv;NV.recv=d.sent|0;$('nvPend').textContent=NV.pend}
+    if(d.over&&NV.started)nvWin()});
+  NV.tick=setInterval(()=>{if(!NV||NV.over)return;if(NV.started&&gm&&gm.run)nvPush();
+    if(NV.started&&Date.now()-NV.seen>20000)$('nvMsg').textContent=`⚠️ No llegan datos de ${P(opid)?.name||'tu rival'}. ¿Sigue conectado?`},300)};
+function nvStop(){if(!NV)return;NV.unsub?.();clearInterval(NV.tick);NV=null;if(gm)gm.ol=false;$('nvOl').classList.add('hidden');$('gmStart').classList.remove('hidden');$('gmPause').classList.remove('hidden')}
+$('nvQuit').addEventListener('click',()=>{if(!NV)return;if(NV.over||!NV.started){const was=NV;nvStop();if(!was.started&&!was.over){}return}if(confirm('¿Rendirte? Gana tu rival.'))nvLose()});
 $('gmStart').addEventListener('click',()=>{gmStart();$('gmCv').scrollIntoView({block:'nearest'})});
 $('gmPause').addEventListener('click',gmTogglePause);
 $('gmPad').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)gmMove(b.dataset.k)});
@@ -1843,7 +1888,7 @@ window.LOCKE={admin:{PLAYERS,GYM,calc,rules,rewards,sgn,hash,shuffle,drawSlot,pa
 }
 </script>
 <script src="sav.js?v=20261222g"></script>
-<script src="games.js?v=20261222f"></script>
+<script src="games.js?v=20261223a"></script>
 <script src="sav-core.js?v=20261222g"></script>
 <script src="sav-edit.js?v=20261222g"></script>
 <script src="types.js?v=20261222c"></script>
