@@ -109,6 +109,8 @@ ul.log time{color:var(--soft);font-size:13px;white-space:nowrap}
 .minus{font-family:"Pixelify Sans";color:#ff8a80}
 
 /* roulette */
+.xmas-tab{display:block;width:100%;margin:-6px 0 16px;border:2px dashed var(--gold);background:#1f8a5522;color:var(--ink);border-radius:12px;padding:10px;font-weight:700;cursor:pointer}
+.xmas-tab[aria-pressed=true]{background:var(--pine);border-style:solid}
 .rwrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:start}
 .wheel{position:relative;max-width:520px;margin:0 auto;aspect-ratio:1}
 .wheel canvas{width:100%;height:100%;display:block}
@@ -535,6 +537,34 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
             <button class="ice" id="grantBtn">Dar un uso</button><span class="note" id="grantMsg"></span></div>
         </div>
       </div>
+      </div>
+    </div>
+  </section>
+  <section class="band" id="fwBand">
+    <div class="wrap rwrap">
+      <div>
+        <h2 style="margin-bottom:8px">Ruletas para aleatorizar</h2>
+        <p class="note" style="margin:0 0 14px;max-width:60ch">Para lo que queráis sortear vosotros: qué Pokémon usar, su naturaleza o qué estadística toca. Estas tiradas no cuentan como premio ni se apuntan en el historial.</p>
+        <div class="seg" id="fwTabs" role="group" aria-label="Qué ruleta" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
+          <button type="button" data-fw="mon" aria-pressed="true">Pokémon</button><button type="button" data-fw="nat" aria-pressed="false">Naturaleza</button><button type="button" data-fw="stat" aria-pressed="false">Estadísticas</button>
+        </div>
+        <button type="button" class="xmas-tab hidden" id="fwXmasTab" data-fw="xmas" aria-pressed="false">🎄 Ruleta de Nochebuena: un giro por persona, solo hoy</button>
+        <div class="wheel"><canvas id="fwheel" aria-label="Ruleta para aleatorizar"></canvas><div class="pointer"></div><div class="hub"><button id="fwSpin">GIRAR</button></div></div>
+        <div class="result" id="fwResult" aria-live="polite"><p class="note">Pulsa GIRAR.</p></div>
+      </div>
+      <div class="stack-c">
+        <div class="card" id="fwMonCard">
+          <h3>Tus Pokémon</h3>
+          <label class="f" for="fwList" style="margin-top:0">Uno por línea, en español o en inglés (hasta 60)</label>
+          <textarea id="fwList" rows="9" placeholder="Pikachu&#10;Charmander&#10;Eevee"></textarea>
+          <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="primary" id="fwSave">Usar esta lista</button><button class="small" id="fwTeam">Mi equipo</button><button class="small" id="fwBox">Mi caja</button><button class="small" id="fwStart">Iniciales</button><button class="small" id="fwClear">Vaciar</button></div>
+          <label class="check" style="margin-top:8px"><input type="checkbox" id="fwRemove"> Quitar de la ruleta el que salga</label>
+          <div class="msg" id="fwMsg"></div>
+        </div>
+        <div class="card hidden" id="fwNatCard"><h3>Naturalezas</h3><p class="note" style="margin:0">Las 25 naturalezas. Al salir una, te digo qué estadística sube y cuál baja.</p></div>
+        <div class="card hidden" id="fwXmasCard"><h3>🎄 Ruleta de Nochebuena</h3><p class="note" style="margin:0 0 10px">Solo hoy, 24 de diciembre, y un único giro por persona. Todo lo que sale es bueno: regalos de Pokémon de invierno y premios. Queda apuntado en las tiradas para todos, y el 🎲 Pokémon Random y el ⭐ LEGENDARIO desbloquean sus generadores como en la ruleta normal.</p><ul class="log" id="fwXmasLog" style="max-height:200px"></ul></div>
+        <div class="card hidden" id="fwStatCard"><h3>Estadísticas</h3><p class="note" style="margin:0 0 12px">La ruleta elige una estadística. También puedes sacar IVs al azar (de 0 a 31) para las seis.</p>
+          <button class="primary" id="fwIv">IVs al azar</button><div id="fwIvOut" style="margin-top:12px"></div></div>
       </div>
     </div>
   </section>
@@ -1226,6 +1256,7 @@ async function done(prize){spinning=false;$('spin').disabled=false;
   if(!online){$('result').insertAdjacentHTML('beforeend','<p class="note">Sin conexión: esta tirada no se ha registrado.</p>');return}
   try{await db.doc('spins/'+rec.at+'-'+me.id).set(rec);upsert(spins,{...rec,_id:rec.at+'-'+me.id});renderGen();renderOdds()}catch(e){$('result').insertAdjacentHTML('beforeend','<p class="note">No se pudo registrar la tirada.</p>')}
 }
+
 $('grantWho').innerHTML=PLAYERS.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
 $('grantBtn').addEventListener('click',async()=>{const msg=$('grantMsg');if(!me?.admin)return;if(!online){msg.textContent='Sin conexión.';return}
   const who=$('grantWho').value,k=$('grantKind').value,at=Date.now();
@@ -1245,7 +1276,7 @@ $('clearLog').addEventListener('click',async e=>{const b=e.currentTarget;
   try{for(const s of spins)await db.doc('spins/'+s._id).delete();$('rwMsg').textContent='Historial vaciado'}catch(err){$('rwMsg').textContent='Error al vaciar.'}});
 
 /* ---------- reasons, odds ---------- */
-const REASONS={inicio:'Inicio de partida',...Object.fromEntries(Array.from({length:8},(_,i)=>['gym'+(i+1),'Tras gimnasio '+(i+1)])),segundo:'Segundo giro',otro:'Otro',regalo:'Regalo del admin'};
+const REASONS={inicio:'Inicio de partida',...Object.fromEntries(Array.from({length:8},(_,i)=>['gym'+(i+1),'Tras gimnasio '+(i+1)])),segundo:'Segundo giro',otro:'Otro',regalo:'Regalo del admin',nochebuena:'Ruleta de Nochebuena'};
 opts($('reason'),Object.entries(REASONS));
 function renderOdds(){const L=rewards(),cnt={};L.forEach(x=>cnt[x]=(cnt[x]||0)+1);
   $('odds').innerHTML=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{const pc=v/L.length*100;return `<div class="oddrow"><span>${esc(k)}</span><span class="bar"><i style="width:${pc/ (Math.max(...Object.values(cnt))/L.length*100)*100}%"></i></span><span class="n">${pc.toLocaleString('es-ES',{maximumFractionDigits:1})}%</span></div>`}).join('');
@@ -1874,7 +1905,7 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
   db.collection('draws').onSnapshot(snap=>{srcReady.add('draws');draws={};snap.docs.forEach(d=>draws[d.id]=normDraw(d.data()));renderDraws();renderHist();syncLog()});
   db.doc('config/rules').onSnapshot(s=>{cfg.rules=s.exists?s.data().list:null;renderRules()});
   db.doc('config/rewards').onSnapshot(s=>{cfg.rewards=s.exists?s.data().list:null;if(!spinning)drawWheel();renderLog();renderOdds()});
-  db.collection('spins').onSnapshot(snap=>{srcReady.add('spins');spins=snap.docs.map(d=>({...d.data(),_id:d.id}));renderLog();renderOdds();renderGen();renderHist();syncLog()});
+  db.collection('spins').onSnapshot(snap=>{srcReady.add('spins');spins=snap.docs.map(d=>({...d.data(),_id:d.id}));renderLog();renderOdds();renderGen();renderHist();syncLog();fwXmasRender()});
   db.collection('mons').onSnapshot(snap=>{srcReady.add('mons');mons=snap.docs.map(d=>({...d.data(),_id:d.id}));renderBoard();renderBoxes();renderTrades();watchMons();renderCheats()});
   db.doc('config/online').onSnapshot(s=>window.BB2Games?.setLobby(s.exists?(s.data().games||{}):{}));
   db.doc('config/arcade2').onSnapshot(s=>{arcade2=s.exists?s.data():{};window.BB2Games?.setRecords(arcade2)});
@@ -1883,6 +1914,55 @@ const timer=setTimeout(()=>{if(!online)$('status').textContent='No hay conexión
   db.collection('trades').onSnapshot(snap=>{srcReady.add('trades');trades=snap.docs.map(d=>({...d.data(),_id:d.id}));renderTrades();renderHist();syncLog()});
   db.collection('randoms').onSnapshot(snap=>{srcReady.add('randoms');randoms=snap.docs.map(d=>d.data());renderGen();renderHist();syncLog()});
   db.collection('log').onSnapshot(snap=>{hlog=new Map(snap.docs.map(d=>[d.id,d.data()]));logOk=true;renderHist();syncLog();watchMons();renderCheats();renderBoard()},()=>{logOk=false;renderHist();syncLog();renderCheats()});
+/* ---------- ruletas para aleatorizar: Pokémon a elegir, naturaleza y estadísticas ---------- */
+const FW={mode:'mon',rot:0,spinning:false,list:[],nums:[]};
+const fwKey=()=>'rl-fw-'+(me?.id||'anon');
+function fwLoad(){try{FW.list=JSON.parse(localStorage.getItem(fwKey())||'[]')}catch(e){FW.list=[]}if(!FW.list.length)FW.list=['Pikachu','Charmander','Squirtle','Bulbasaur','Eevee','Snivy'];$('fwList').value=FW.list.join('\n');fwResolve()}
+async function fwResolve(){FW.nums=FW.list.map(()=>0);fwDraw();try{await loadMD()}catch(e){return}FW.nums=FW.list.map(n=>findSpecies(n)?.num||0);fwDraw()}
+const XMAS=[['🎁 Delibird',225],['🎲 Pokémon Random',0],['🍀 Inmunidad',0],['🎁 Snover',459],['💖 Revivir un caído',0],['🌿 Captura extra',0],['🎁 Cubchoo',613],['⭐ LEGENDARIO',0],['✨ Cambio de habilidad',0],['🎁 Vanillite',582],['🍃 Menta',0],['🎰 Segundo giro',0]];
+const XMAS_DAY='2026-12-24',isXmas=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid'}).format(new Date())===XMAS_DAY;
+const xmasSpin=id=>spins.find(x=>x.reason==='nochebuena'&&x.who===id);
+function fwXmasRender(){$('fwXmasTab').classList.toggle('hidden',!isXmas());if(!isXmas()&&FW.mode==='xmas')document.querySelector('#fwTabs [data-fw=mon]')?.click();
+  const L=spins.filter(x=>x.reason==='nochebuena').sort((a,b)=>a.at-b.at);
+  $('fwXmasLog').innerHTML=L.length?L.map(x=>`<li><span class="dot" style="background:${P(x.who)?.color||'#888'}"></span><span class="txt"><b>${esc(P(x.who)?.name||x.who)}</b> · ${esc(x.reward)}</span><time>${when(x.at)}</time></li>`).join(''):'<li class="note">Nadie ha girado todavía.</li>'}
+setInterval(fwXmasRender,30000);
+function fwItems(){if(FW.mode==='xmas')return XMAS.map(x=>x[0]);if(FW.mode==='nat')return NATURES.slice(0,25);if(FW.mode==='stat')return STAT_ES;return FW.list}
+function fwDraw(){const L=fwItems();if(L.length<2){const cv=$('fwheel'),w=cv.clientWidth;if(!w)return;cv.width=cv.height=w;const c=cv.getContext('2d');c.clearRect(0,0,w,w);c.fillStyle='#111';c.beginPath();c.arc(w/2,w/2,w/2-2,0,7);c.fill();return}
+  paintWheel($('fwheel'),L,FW.rot,FW.mode==='mon'?FW.nums:FW.mode==='xmas'?XMAS.map(x=>x[1]):FW.mode==='nat'?true:undefined)}
+new ResizeObserver(()=>fwDraw()).observe($('fwheel'));
+function natText(i){const u=natUp(i),d=natDn(i);return u===d?'Neutra: no sube ni baja nada':`+${STAT_ES[u]} y −${STAT_ES[d]}`}
+const fwTab=e=>{const b=e.target.closest('[data-fw]');if(!b||FW.spinning)return;FW.mode=b.dataset.fw;
+  document.querySelectorAll('#fwTabs [data-fw],#fwXmasTab').forEach(x=>x.setAttribute('aria-pressed',x===b));$('fwXmasCard').classList.toggle('hidden',FW.mode!=='xmas');if(FW.mode==='xmas')fwXmasRender();
+  $('fwMonCard').classList.toggle('hidden',FW.mode!=='mon');$('fwNatCard').classList.toggle('hidden',FW.mode!=='nat');$('fwStatCard').classList.toggle('hidden',FW.mode!=='stat');
+  $('fwResult').innerHTML=FW.mode==='xmas'?(me&&xmasSpin(me.id)?`<p class="note">Ya has girado: te tocó</p><div class="prize">${esc(xmasSpin(me.id).reward)}</div>`:'<p class="note">Tienes un solo giro. ¡Suerte!</p>'):'<p class="note">Pulsa GIRAR.</p>';fwDraw()};
+$('fwTabs').addEventListener('click',fwTab);$('fwXmasTab').addEventListener('click',fwTab);
+$('fwSpin').addEventListener('click',()=>{const L=fwItems(),n=L.length;if(FW.spinning)return;
+  if(FW.mode==='xmas'){const r=$('fwResult');if(!isXmas()){r.innerHTML='<p class="note">La ruleta de Nochebuena solo funciona el 24 de diciembre.</p>';return}
+    if(!me){r.innerHTML='<p class="note">Entra con tu nombre para girar.</p>';return}if(!online){r.innerHTML='<p class="note">Sin conexión: hace falta para apuntar tu giro.</p>';return}
+    const had=xmasSpin(me.id);if(had){r.innerHTML=`<p class="note">Ya has usado tu giro: te tocó</p><div class="prize">${esc(had.reward)}</div>`;return}}if(n<2){$('fwResult').innerHTML='<p class="note">Pon al menos 2 Pokémon en la lista.</p>';return}
+  const a=2*Math.PI/n,u=new Uint32Array(1);crypto.getRandomValues(u);const i=u[0]%n;
+  let target=-Math.PI/2-(i+.5)*a+(Math.random()-.5)*a*0.7;target=FW.rot-(FW.rot%(2*Math.PI))+target-2*Math.PI*6;while(target>FW.rot-2*Math.PI*5)target-=2*Math.PI;
+  const start=FW.rot,dur=matchMedia('(prefers-reduced-motion: reduce)').matches?10:3800,t0=performance.now(),ease=t=>1-(1-t)**4;
+  FW.spinning=true;$('fwSpin').disabled=true;$('fwResult').innerHTML='<p class="note">Girando…</p>';
+  (function f(now){const t=Math.min(1,(now-t0)/dur);FW.rot=start+(target-start)*ease(t);fwDraw();if(t<1)requestAnimationFrame(f);else fwDone(i,L[i])})(t0)});
+async function fwDone(i,v){FW.spinning=false;$('fwSpin').disabled=false;
+  if(FW.mode==='xmas'){const num=XMAS[i][1];$('fwResult').innerHTML=`<p class="note">¡Feliz Navidad, ${esc(me.name)}! Te ha tocado</p><div class="prize" style="display:flex;align-items:center;justify-content:center;gap:10px">${num?spr(num,64):''}${esc(v)}</div>`;
+    const rec={who:me.id,reward:v,reason:'nochebuena',at:Date.now()},id='nochebuena-'+XMAS_DAY+'-'+me.id;
+    try{await db.doc('spins/'+id).set(rec);upsert(spins,{...rec,_id:id});renderGen();renderOdds();renderLog();fwXmasRender()}catch(e){$('fwResult').insertAdjacentHTML('beforeend','<p class="note">No se pudo apuntar el giro. Vuelve a intentarlo.</p>')}return}
+  if(FW.mode==='nat')$('fwResult').innerHTML=`<p class="note">Naturaleza</p><div class="prize">${esc(v)}</div><p class="note">${natText(i)}</p>`;
+  else if(FW.mode==='stat')$('fwResult').innerHTML=`<p class="note">Estadística</p><div class="prize">${esc(v)}</div>`;
+  else{const num=FW.nums[i];$('fwResult').innerHTML=`<p class="note">Te toca</p><div class="prize" style="display:flex;align-items:center;justify-content:center;gap:10px">${num?spr(num,64):''}${esc(v)}</div>`;
+    if($('fwRemove').checked){FW.list.splice(i,1);FW.nums.splice(i,1);$('fwList').value=FW.list.join('\n');try{localStorage.setItem(fwKey(),JSON.stringify(FW.list))}catch(e){}fwDraw()}}}
+function fwSet(L,msg){FW.list=L.map(x=>String(x).trim()).filter(Boolean).slice(0,60);$('fwList').value=FW.list.join('\n');try{localStorage.setItem(fwKey(),JSON.stringify(FW.list))}catch(e){}$('fwMsg').textContent=msg||'';fwResolve()}
+const fwName=m=>m.nick?`${m.nick}`:(DEX[(+m.species)-1]||'');
+$('fwSave').addEventListener('click',()=>{const L=$('fwList').value.split('\n').map(x=>x.trim()).filter(Boolean);fwSet(L,L.length<2?'Pon al menos 2.':`Ruleta con ${Math.min(60,L.length)} Pokémon.`)});
+$('fwTeam').addEventListener('click',()=>{if(!me){$('fwMsg').textContent='Entra con tu nombre para usar tu equipo.';return}const L=ownMons(me.id).filter(m=>+m.species),T=L.some(m=>m.team)?L.filter(m=>m.team):L.slice(0,6);fwSet(T.map(m=>DEX[m.species-1]),T.length?`Tu equipo: ${T.length} Pokémon.`:'Tu caja está vacía.')});
+$('fwBox').addEventListener('click',()=>{if(!me){$('fwMsg').textContent='Entra con tu nombre para usar tu caja.';return}const L=ownMons(me.id).filter(m=>+m.species);fwSet(L.map(m=>DEX[m.species-1]),L.length?`Tu caja: ${Math.min(60,L.length)} Pokémon.`:'Tu caja está vacía.')});
+$('fwStart').addEventListener('click',()=>fwSet(['Bulbasaur','Charmander','Squirtle','Chikorita','Cyndaquil','Totodile','Treecko','Torchic','Mudkip','Turtwig','Chimchar','Piplup','Snivy','Tepig','Oshawott'],'Los iniciales de las cinco primeras generaciones.'));
+$('fwClear').addEventListener('click',()=>{$('fwList').value='';$('fwList').focus()});
+$('fwIv').addEventListener('click',()=>{const u=new Uint32Array(6);crypto.getRandomValues(u);const iv=[...u].map(x=>x%32);
+  $('fwIvOut').innerHTML=`<table><tbody>${STAT_ES.map((n,k)=>`<tr><td>${n}</td><td style="width:60%"><div style="height:10px;border-radius:5px;background:#0e1630"><div style="height:10px;border-radius:5px;width:${iv[k]/31*100}%;background:${iv[k]===31?'var(--gold)':iv[k]>=20?'#4ee08f':iv[k]>=10?'var(--ice)':'#ff8a80'}"></div></div></td><td style="text-align:right;font-weight:700">${iv[k]}</td></tr>`).join('')}</tbody></table><p class="note" style="margin:8px 0 0">Total: ${iv.reduce((a,b)=>a+b,0)} de 186</p>`});
+fwLoad();fwXmasRender();
 })();
 // lo que necesitan teambuilder.js, sav-edit.js y abismo.js
 window.LOCKE={admin:{PLAYERS,GYM,calc,rules,rewards,sgn,hash,shuffle,drawSlot,parseShowdown,findSpecies,sdFields,toKey:x=>String(x??'').normalize('NFD').replace(/[^a-z0-9]/gi,'').toLowerCase(),
