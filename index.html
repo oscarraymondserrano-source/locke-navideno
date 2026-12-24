@@ -562,7 +562,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
           <div class="msg" id="fwMsg"></div>
         </div>
         <div class="card hidden" id="fwNatCard"><h3>Naturalezas</h3><p class="note" style="margin:0">Las 25 naturalezas. Al salir una, te digo qué estadística sube y cuál baja.</p></div>
-        <div class="card hidden" id="fwXmasCard"><h3>🎄 Ruleta de Nochebuena</h3><p class="note" style="margin:0 0 10px">Solo hoy, 24 de diciembre, y un único giro por persona. Todo lo que sale es bueno: regalos de Pokémon de invierno y premios. Queda apuntado en las tiradas para todos, y el 🎲 Pokémon Random y el ⭐ LEGENDARIO desbloquean sus generadores como en la ruleta normal.</p><ul class="log" id="fwXmasLog" style="max-height:200px"></ul></div>
+        <div class="card hidden" id="fwXmasCard"><h3>🎄 Ruleta de Nochebuena</h3><p class="note" style="margin:0 0 10px">Solo hoy, 24 de diciembre, y un único giro por persona. Todo lo que sale es bueno: regalos de Pokémon de invierno y premios. Queda apuntado en las tiradas para todos, y el 🎲 Pokémon Random desbloquea su generador como en la ruleta normal.</p><ul class="log" id="fwXmasLog" style="max-height:200px"></ul></div>
         <div class="card hidden" id="fwStatCard"><h3>Estadísticas</h3><p class="note" style="margin:0 0 12px">La ruleta elige una estadística. También puedes sacar IVs al azar (de 0 a 31) para las seis.</p>
           <button class="primary" id="fwIv">IVs al azar</button><div id="fwIvOut" style="margin-top:12px"></div></div>
       </div>
@@ -1919,7 +1919,7 @@ const FW={mode:'mon',rot:0,spinning:false,list:[],nums:[]};
 const fwKey=()=>'rl-fw-'+(me?.id||'anon');
 function fwLoad(){try{FW.list=JSON.parse(localStorage.getItem(fwKey())||'[]')}catch(e){FW.list=[]}if(!FW.list.length)FW.list=['Pikachu','Charmander','Squirtle','Bulbasaur','Eevee','Snivy'];$('fwList').value=FW.list.join('\n');fwResolve()}
 async function fwResolve(){FW.nums=FW.list.map(()=>0);fwDraw();try{await loadMD()}catch(e){return}FW.nums=FW.list.map(n=>findSpecies(n)?.num||0);fwDraw()}
-const XMAS=[['🎁 Delibird',225],['🎲 Pokémon Random',0],['🍀 Inmunidad',0],['🎁 Snover',459],['💖 Revivir un caído',0],['🌿 Captura extra',0],['🎁 Cubchoo',613],['⭐ LEGENDARIO',0],['✨ Cambio de habilidad',0],['🎁 Vanillite',582],['🍃 Menta',0],['🎰 Segundo giro',0]];
+const XMAS=[['🎁 Delibird',225],['🎲 Pokémon Random',0],['🍀 Inmunidad',0],['🎁 Snover',459],['💖 Revivir un caído',0],['🌿 Captura extra',0],['🎁 Cubchoo',613],['✨ Cambio de habilidad',0],['🎁 Vanillite',582],['🍃 Menta',0],['🎰 Segundo giro',0]];
 const XMAS_DAY='2026-12-24',isXmas=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid'}).format(new Date())===XMAS_DAY;
 const xmasSpin=id=>spins.find(x=>x.reason==='nochebuena'&&x.who===id);
 function fwXmasRender(){$('fwXmasTab').classList.toggle('hidden',!isXmas());if(!isXmas()&&FW.mode==='xmas')document.querySelector('#fwTabs [data-fw=mon]')?.click();
