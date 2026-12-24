@@ -925,7 +925,7 @@ const PLAYERS=[
   {id:'adrian',name:'Adrián',color:'#ffcb05'},
   {id:'isma',name:'Isma',color:'#c38bff'}
 ];
-const GYM={clean:{l:'Sin bajas',pts:.75},low:{l:'1–2 bajas',pts:.5},high:{l:'3 o más bajas',pts:.25},wipe:{l:'Wipe',pts:-.5},retry:{l:'A la segunda',pts:-.5}};
+const GYM={clean:{l:'Sin bajas',pts:.75},low:{l:'1–2 bajas',pts:.5},high:{l:'3 o más bajas',pts:.25},wipe:{l:'Wipe',pts:-.5},retry:{l:'A la segunda',pts:-.5},medal:{l:'Medalla tras wipe (sin puntos)',pts:0,hide:true}};
 const DEFAULT_RULES=[
   'Combate contra otro participante: el ganador suma 1 punto. Perder no da ni quita puntos.',
   'Gimnasio superado sin bajas: +0,75 puntos.',
@@ -1168,7 +1168,7 @@ $('events').addEventListener('click',async e=>{const b=e.target.closest('[data-d
 const plist=PLAYERS.map(p=>[p.id,p.name]);
 [$('gymWho'),$('cntWho'),$('pvpW'),$('pvpL')].forEach(s=>opts(s,plist));
 opts($('gymN'),Array.from({length:8},(_,i)=>[i+1,'Gimnasio '+(i+1)]));
-$('gymRes').innerHTML=Object.entries(GYM).map(([k,g],i)=>`<label><input type="radio" name="gr" value="${k}" ${i?'':'checked'}>${g.l}<em class="${g.pts<0?'minus':'plus'}">${sgn(g.pts)}</em></label>`).join('');
+$('gymRes').innerHTML=Object.entries(GYM).filter(([,g])=>!g.hide).map(([k,g],i)=>`<label><input type="radio" name="gr" value="${k}" ${i?'':'checked'}>${g.l}<em class="${g.pts<0?'minus':'plus'}">${sgn(g.pts)}</em></label>`).join('');
 let evType='gym';
 const setType=t=>{evType=t;$('tGym').setAttribute('aria-pressed',t==='gym');$('tPvp').setAttribute('aria-pressed',t==='pvp');$('fGym').classList.toggle('hidden',t!=='gym');$('fPvp').classList.toggle('hidden',t!=='pvp');$('evMsg').textContent=''};
 $('tGym').addEventListener('click',()=>setType('gym'));$('tPvp').addEventListener('click',()=>setType('pvp'));
