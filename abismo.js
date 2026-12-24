@@ -51,7 +51,7 @@
   const free = (D, o) => { const u = new Set(list(D, 'mons').filter(([, m]) => m.owner === o).map(([, m]) => m.slot)); let n = 1; while (u.has(n)) n++; return n; };
   const SAV = ' (viene de su partida: al sincronizar el .sav volverá como estaba)';
   const dupGym = (D, e, skip) => { if (e.result !== 'wipe' && list(D, 'events').some(([k, x]) => k !== skip && x.type === 'gym' && x.player === e.player && x.gym === e.gym && x.result !== 'wipe')) bad(`${N(e.player)} ya tiene superado el gimnasio ${e.gym}`); };
-  const res = v => A.GYM[v] ? v : bad('el resultado tiene que ser clean, low, high o wipe');
+  const res = v => A.GYM[v] ? v : bad('el resultado tiene que ser clean, low, high, wipe o retry (a la segunda)');
   const cfg = (D, k, def) => D.get('config/' + k)?.list || def();
   const setText = (m, nick, lv) => { if (!m.sd?.text) return; const L = m.sd.text.split('\n');
     if (nick) { const base = L[0].match(/^(.*?)((?: \([MF]\))?(?: @ .*)?)$/), sp = base[1].match(/\(([^()]+)\)$/); L[0] = `${nick} (${sp ? sp[1] : base[1].trim()})${base[2]}`; }

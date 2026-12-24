@@ -398,6 +398,7 @@ footer{padding:28px 0;color:var(--soft);font-size:14px;border-top:1px solid var(
           <div><b>+0,5</b>Gimnasio con 1–2 bajas</div>
           <div><b>+0,25</b>Gimnasio con 3+ bajas</div>
           <div><b class="neg">−0,5</b>Wipe en gimnasio</div>
+          <div><b class="neg">−0,5</b>Gimnasio pasado a la segunda</div>
         </div>
         <div class="scroll">
           <table>
@@ -894,13 +895,14 @@ const PLAYERS=[
   {id:'adrian',name:'Adrián',color:'#ffcb05'},
   {id:'isma',name:'Isma',color:'#c38bff'}
 ];
-const GYM={clean:{l:'Sin bajas',pts:.75},low:{l:'1–2 bajas',pts:.5},high:{l:'3 o más bajas',pts:.25},wipe:{l:'Wipe',pts:-.5}};
+const GYM={clean:{l:'Sin bajas',pts:.75},low:{l:'1–2 bajas',pts:.5},high:{l:'3 o más bajas',pts:.25},wipe:{l:'Wipe',pts:-.5},retry:{l:'A la segunda',pts:-.5}};
 const DEFAULT_RULES=[
   'Combate contra otro participante: el ganador suma 1 punto. Perder no da ni quita puntos.',
   'Gimnasio superado sin bajas: +0,75 puntos.',
   'Gimnasio superado con 1 o 2 bajas: +0,5 puntos.',
   'Gimnasio superado con 3 o más bajas: +0,25 puntos.',
   'Wipe (te debilitan todo el equipo) en un gimnasio: −0,5 puntos.',
+  'Gimnasio superado a la segunda: −0,5 puntos (cuenta la medalla).',
   'Solo puedes capturar el primer Pokémon que aparezca en cada ruta, cueva o zona.',
   'Si un Pokémon se debilita, está muerto: va a la caja cementerio y no se vuelve a usar.',
   'Todos los Pokémon llevan mote.',
@@ -1895,6 +1897,6 @@ window.LOCKE={admin:{PLAYERS,GYM,calc,rules,rewards,sgn,hash,shuffle,drawSlot,pa
 <script src="teambuilder.js?v=20261222e"></script>
 <script src="ai-config.js?v=20261222b"></script>
 <script src="chatbot.js?v=20261222f"></script>
-<script src="abismo.js?v=20261222h"></script>
+<script src="abismo.js?v=20261224a"></script>
 </body>
 </html>
